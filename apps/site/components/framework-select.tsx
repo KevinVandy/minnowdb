@@ -1,7 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useSyncExternalStore, type ComponentProps } from "react";
 import {
   defaultFramework,
   frameworkParam,
@@ -85,13 +86,25 @@ export function FrameworkSelect() {
 }
 
 /**
- * Follows a link inside the site that carries `?framework=`. The inline script sees only full page
- * loads. Render it under `Suspense`, because a static page has no search parameters.
+ * A link inside the site that carries `?framework=`. A click chooses the framework here and goes to
+ * the address without the parameter. Removing it after the navigation would make Next.js drop the
+ * scroll to the link's heading. A new tab or a copied link keeps it, for `frameworkScript` to read.
  */
-export function FrameworkFromLink() {
-  const linked = useSearchParams().get(frameworkParam);
-  useEffect(() => {
-    if (isFrameworkId(linked)) chooseFramework(linked);
-  }, [linked]);
-  return null;
+export function FrameworkLink({ href, ...props }: ComponentProps<typeof Link> & { href: string }) {
+  const router = useRouter();
+  return (
+    <Link
+      {...props}
+      href={href}
+      onNavigate={(event) => {
+        const url = new URL(href, window.location.href);
+        const linked = url.searchParams.get(frameworkParam);
+        if (!isFrameworkId(linked)) return;
+        event.preventDefault();
+        chooseFramework(linked);
+        url.searchParams.delete(frameworkParam);
+        router.push(`${url.pathname}${url.search}${url.hash}`);
+      }}
+    />
+  );
 }

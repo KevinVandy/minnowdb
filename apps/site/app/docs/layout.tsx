@@ -1,8 +1,8 @@
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { DocsLayout } from "fumadocs-ui/layouts/notebook";
 import { baseOptions } from "@/lib/layout.shared";
 import { source } from "@/lib/source";
-import { FrameworkFromLink, FrameworkSelect } from "@/components/framework-select";
+import { FrameworkSelect } from "@/components/framework-select";
 import { VersionPicker } from "@/components/version-picker";
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -21,9 +21,6 @@ export default function Layout({ children }: { children: ReactNode }) {
       }}
       {...baseOptions()}
     >
-      <Suspense>
-        <FrameworkFromLink />
-      </Suspense>
       {children}
     </DocsLayout>
   );

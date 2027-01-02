@@ -1096,7 +1096,9 @@ test.describe("the framework picker", () => {
 
     // A link followed inside the site never runs the inline script again.
     await page.goto("/docs/extensions/svelte/");
-    await page.getByRole("link", { name: "worker setup" }).click();
+    const setup = page.getByRole("link", { name: "worker setup" });
+    await expect(setup).toHaveAttribute("href", /\?framework=svelte#/);
+    await setup.click();
     await expect(page.locator("h1")).toHaveText("Installation");
     await expect(picker(page)).toHaveValue("svelte");
     await expectFramework(page, "svelte");

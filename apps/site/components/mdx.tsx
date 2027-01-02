@@ -8,10 +8,12 @@ import type { MDXComponents } from "mdx/types";
 import { ConcurrencyDemo } from "@/components/concurrency/single-tab-demo";
 import { DocIllustration } from "@/components/doc-illustration";
 import { FrameworkContent, FrameworkPanel } from "@/components/framework-content";
+import { FrameworkLink } from "@/components/framework-select";
 import { Mermaid } from "@/components/mermaid";
 import { DevtoolsDemo } from "@/components/playground/devtools-demo";
 import { Playground } from "@/components/playground/playground";
 import { SqlFeatureMatrix } from "@/components/sql-feature-matrix";
+import { frameworkParam } from "@/lib/frameworks";
 
 /**
  * The anchor a link in MDX renders as.
@@ -19,11 +21,15 @@ import { SqlFeatureMatrix } from "@/components/sql-feature-matrix";
  * A link to something the site *serves* rather than routes — `/llms.txt`, `/agent-rules.md`, a
  * page's markdown twin — is a file. Handed to the router it is resolved as an app route instead:
  * the extension is dropped and the reader lands on the 404 for a URL they never clicked. Those
- * get a plain anchor, and so a real request; every other link keeps client-side navigation.
+ * get a plain anchor, and so a real request; every other link keeps client-side navigation, and one
+ * with `?framework=` also chooses that framework.
  */
 export function MdxLink({ href, ...props }: ComponentProps<"a">) {
   const isFile = href !== undefined && href.startsWith("/") && /\.[a-z0-9]+(?:[?#]|$)/i.test(href);
   if (isFile) return <a href={href} {...props} />;
+  if (href?.startsWith("/") && href.includes(`?${frameworkParam}=`)) {
+    return <FrameworkLink href={href}>{props.children}</FrameworkLink>;
+  }
   const Link = defaultMdxComponents.a;
   return <Link href={href} {...props} />;
 }
