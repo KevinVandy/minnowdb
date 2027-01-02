@@ -77,6 +77,9 @@ describe("selectTests", () => {
     expect(selectTests(nodes, ["packages/react/package.json"]).global).toBe(
       "packages/react/package.json",
     );
+    expect(selectTests(nodes, ["packages/svelte/vitest.server.config.ts"]).global).toBe(
+      "packages/svelte/vitest.server.config.ts",
+    );
     expect(selectTests(nodes, ["package.json"], new Set(["package.json"]))).toMatchObject({
       files: [],
       global: null,

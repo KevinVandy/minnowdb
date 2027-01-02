@@ -1,0 +1,135 @@
+---
+title: Svelte runes
+description: Show Minnow live queries in Svelte components with useLiveQuery and useLiveSelector.
+---
+
+`@minnowdb/svelte` reads a live query in a Svelte 5 component and updates it when the result changes. It works with `db.liveQuery()` and with the live queries of [`@minnowdb/kysely`](/docs/adapters/kysely). You need Svelte 5.36.13 or later.
+
+```bash
+npm install @minnowdb/core @minnowdb/svelte
+```
+
+The examples import `db` from the [worker setup](/docs/installation?framework=svelte#standard-browser-setup-recommended).
+
+## Read a live query
+
+Create the store once, in a module:
+
+```ts
+// orders.ts
+import { db } from "./db";
+
+export const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+```
+
+Call `useLiveQuery` in the component's script and read `current`. Markup, a `$derived`, or an effect that reads it subscribes, and the last one to go away unsubscribes:
+
+```svelte
+<script lang="ts">
+  import { useLiveQuery } from "@minnowdb/svelte";
+  import { pendingOrders } from "./orders";
+
+  const live = useLiveQuery(pendingOrders);
+  const snap = $derived(live.current);
+</script>
+
+{#if snap.status === "loading"}
+  <p>Loading orders…</p>
+{:else if snap.status === "error"}
+  <p>Error: {String(snap.error)}</p>
+{:else}
+  <ul>
+    {#each snap.rows as order (order.order_id)}
+      <li>Order #{order.order_id}: ${order.total}</li>
+    {/each}
+  </ul>
+{/if}
+```
+
+`current` is the store's own snapshot object, not a proxy. Treat its rows as read-only. Do not destructure it from the result of `useLiveQuery`, because that reads it once.
+
+Call `useLiveQuery` and `useLiveSelector` inside a component. A selector that you create outside one can stay subscribed after the component is gone.
+
+## Change parameters and close the store
+
+`useLiveQuery` also takes a function that returns a store, and follows the store when it changes. It never closes one. Create the store in a `$derived`, and close each store in the cleanup of an `$effect`:
+
+```svelte
+<script lang="ts">
+  import { useLiveQuery } from "@minnowdb/svelte";
+  import { db } from "./db";
+
+  const { customerId }: { customerId: number } = $props();
+
+  const store = $derived(
+    db.liveQuery<{ order_id: number; total: number }>(
+      `SELECT order_id, total FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 50`,
+      [customerId],
+      { key: "order_id" },
+    ),
+  );
+  $effect(() => {
+    const current = store;
+    return () => void current.close();
+  });
+
+  const live = useLiveQuery(() => store, { staleWhileRevalidate: true });
+  const snap = $derived(live.current);
+</script>
+
+{#if snap.status === "error"}
+  <p>Error: {String(snap.error)}</p>
+{:else}
+  <ul>
+    {#each snap.rows as order (order.order_id)}
+      <li>Order #{order.order_id}: ${order.total}</li>
+    {/each}
+  </ul>
+{/if}
+```
+
+The cleanup runs when `customerId` changes and when the component is destroyed.
+
+If a parent passes the store as a prop, write `useLiveQuery(() => store)` too. `useLiveQuery(store)` follows only the first store. Svelte 5.45.3 and later warn about it.
+
+If a `db.liveQuery()` store is already closed, markup or an effect that reads `current` throws a `ClientClosedError`. The nearest `<svelte:boundary>` catches it. Without a boundary, `mount` throws it, or the later update that shows the component.
+
+A store that lives as long as your app, such as `pendingOrders` above, can stay open. While nothing subscribes to it, its query does not run.
+
+## Keep the previous rows while parameters change
+
+With `staleWhileRevalidate: true`, as in the example above, `current` stays the last `"ready"` snapshot while the new store loads. Without it, the snapshot is `"loading"` with no rows after each change. An `"error"` snapshot is always shown, and never kept.
+
+## Select part of a result
+
+`current` from `useLiveSelector` changes only when the selected value does:
+
+```svelte
+<script lang="ts">
+  import { useLiveSelector } from "@minnowdb/svelte";
+  import { pendingOrders } from "./orders";
+
+  const count = useLiveSelector(pendingOrders, { select: (snap) => snap.rows.length });
+</script>
+
+<span>Showing {count.current} orders</span>
+```
+
+`select` can receive a `"loading"` snapshot, which has no rows.
+
+If `select` reads reactive state, a change there selects again. If it returns a new object or array each time, pass `isEqual` to compare the old value with the new one. The default is `Object.is`.
+
+## Server rendering
+
+Minnow runs in the browser, and `db.ts` cannot run on a server. In SvelteKit, turn off server rendering for the pages that read the database:
+
+```ts
+// +page.ts
+export const ssr = false;
+```
+
+If you pass the adapter a store that does work on a server, it reads the snapshot there and does not subscribe.

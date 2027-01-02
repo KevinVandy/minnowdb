@@ -194,6 +194,8 @@ describe("planPrGate", () => {
       "scripts/browser-durations.json",
       "scripts/slim-vitest-durations.mts",
       "scripts/version.mts",
+      // Every adapter is tested against it, so each one's coverage floor is checked.
+      "packages/adapter-conformance/src/contract.ts",
     ]) {
       const plan = planPrGate({ changedFiles: [file], ...emptyReads });
       expect(plan.fullCi, file).toBe(true);

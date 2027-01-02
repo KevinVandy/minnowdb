@@ -2,6 +2,7 @@ import "@fontsource-variable/geist";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { Providers } from "@/components/providers";
+import { frameworkScript, frameworkStyles } from "@/lib/frameworks";
 import { isArchived } from "@/lib/versions";
 import "./global.css";
 
@@ -22,6 +23,10 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: frameworkStyles }} />
+        <script dangerouslySetInnerHTML={{ __html: frameworkScript }} />
+      </head>
       <body className="flex min-h-screen flex-col">
         <Providers>{children}</Providers>
       </body>

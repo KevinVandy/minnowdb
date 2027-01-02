@@ -19,7 +19,7 @@ flowchart LR
   Skip["Skip re-run<br/>(keep same snapshot ref)"]
   Rerun["Re-run query on Owner<br/>(coalesced per commit)"]
   Diff["Keyed structural sharing<br/>(only changed rows decode)"]
-  Notify["Notify subscribers<br/>(React / for-await)"]
+  Notify["Notify subscribers<br/>(components / for-await)"]
 
   Commit --> Filter
   Filter -- No --> Skip
@@ -29,7 +29,7 @@ flowchart LR
 ## Creating a live query
 
 ```ts
-const pending = db.liveQuery<{ order_id: number; total: string }>(
+const pending = db.liveQuery<{ order_id: number; total: number }>(
   `SELECT order_id, total FROM orders WHERE status = $1 ORDER BY placed_at DESC LIMIT 50`,
   ["pending"],
 );
@@ -48,11 +48,30 @@ unsubscribe();
 await pending.close();
 ```
 
-Every `LiveStore` implements React's `useSyncExternalStore` contract (`getSnapshot()` + `subscribe()`), so you can pass it straight into [`@minnowdb/react`](/docs/extensions/react) with zero wrapper code.
+To show a live query in a component, pass the store to a [framework adapter](#framework-adapters).
 
 An error that your subscriber throws is reported as the browser reports an error in an event listener: it appears in the console and reaches `window.onerror`. The other subscribers still run, and the live query keeps updating.
 
 Minnow does not cache query results: `db.query()` runs the query each time you call it. To show one result in several places, keep one live query open and read its snapshot.
+
+## Framework adapters
+
+Each adapter subscribes while a component uses the store, and unsubscribes when the component goes away:
+
+| Framework                                  | Package             | Whole snapshot                         | Selected value           |
+| ------------------------------------------ | ------------------- | -------------------------------------- | ------------------------ |
+| [React](/docs/extensions/react) 18 and 19  | `@minnowdb/react`   | `useLiveQuery`, `useSuspenseLiveQuery` | `useLiveSelector`        |
+| [Preact](/docs/extensions/preact) 11       | `@minnowdb/preact`  | `useLiveQuery`                         | `useLiveSelector`        |
+| [Vue](/docs/extensions/vue) 3.5+           | `@minnowdb/vue`     | `useLiveQuery`                         | `useLiveSelector`        |
+| [Solid](/docs/extensions/solid) 2          | `@minnowdb/solid`   | `useLiveQuery`                         | `useLiveSelector`        |
+| [Svelte](/docs/extensions/svelte) 5.36.13+ | `@minnowdb/svelte`  | `useLiveQuery`                         | `useLiveSelector`        |
+| [Angular](/docs/extensions/angular) 22     | `@minnowdb/angular` | `injectLiveQuery`                      | `injectLiveSelector`     |
+| [Lit](/docs/extensions/lit) 3              | `@minnowdb/lit`     | `LiveQueryController`                  | `LiveSelectorController` |
+| [Alpine](/docs/extensions/alpine) 3.13+    | `@minnowdb/alpine`  | `createLiveQuery`                      | `createLiveSelector`     |
+
+An adapter never closes a store. If a component creates its own store, close that store when the component replaces it or goes away. Each guide shows how. If a component uses a `db.liveQuery()` store that is already closed, the adapter throws a `ClientClosedError`, and the framework handles it like any other error in a component.
+
+For another framework, build on `getSnapshot()` and `subscribe()`. They fit any API that follows an external store. See [Building reactive integrations](/docs/reference/extending#building-reactive-integrations).
 
 ## Snapshot lifecycle
 
@@ -66,7 +85,7 @@ Minnow does not cache query results: `db.query()` runs the query each time you c
 
 ## When a result does not change
 
-Your subscribers hear only of results that changed. After a commit that changes nothing your query selects, or a `store.refresh()` that finds the same result, `getSnapshot()` returns the same object with the same `rows` array, and no subscriber is called. So React does not render again.
+Your subscribers hear only of results that changed. After a commit that changes nothing your query selects, or a `store.refresh()` that finds the same result, `getSnapshot()` returns the same object with the same `rows` array, and no subscriber is called. So no component renders again.
 
 `version` is the commit that the current result came from. It does not advance for later commits that leave the result as it is.
 
@@ -97,7 +116,7 @@ The first results of new live queries appear one by one, as soon as each is read
 Pass `{ key: "order_id" }` (a column property name whose value is `string | number | boolean | bigint | Date`) when your rows have a stable ID. Minnow preserves object references for unchanged rows so UI lists only re-render rows that actually changed:
 
 ```ts
-const ordersLive = db.liveQuery<{ order_id: number; status: string; total: string }>(
+const ordersLive = db.liveQuery<{ order_id: number; status: string; total: number }>(
   `SELECT order_id, status, total FROM orders ORDER BY placed_at DESC LIMIT 100`,
   [],
   { key: "order_id" },
@@ -112,7 +131,7 @@ When the page's memory for live queries is almost full, a result may also come a
 
 ## Async iteration
 
-Outside React, you can consume snapshots with `for await`:
+You can also consume snapshots with `for await`:
 
 ```ts
 for await (const snap of pending) {
@@ -132,4 +151,4 @@ for await (const snap of pending) {
 - **Tabs in the background:** Browsers stop tabs that nobody looks at. A stopped tab does not hold up the others: if it does not take a new result within about two seconds, the worker no longer keeps memory for that result, and the tab gets no more results until it answers, except for one every few seconds as a check. When the tab goes on, it catches up by itself. You do not need to close live queries when a tab is hidden.
 - **Manual refresh:** Call `await store.refresh()` to run the query again now. A `ready` live query stays `ready` with its rows meanwhile; the promise resolves when the new result is in place.
 - **Cross-tab & worker failover:** Live subscriptions survive owner-worker failover automatically — when a new tab takes over ownership, Minnow re-subscribes behind the scenes.
-- **Snapshot replacement:** If another tab imports a full portable snapshot (`importSnapshot`), live queries receive `DatabaseReplacedError` (`MINNOW_DATABASE_REPLACED`) so your app knows the entire dataset changed and can reload cleanly. A live query that is opened later on such a client gets the same error in its snapshot: `subscribe()` and `useLiveQuery` do not throw it.
+- **Snapshot replacement:** If another tab imports a full portable snapshot (`importSnapshot`), live queries receive `DatabaseReplacedError` (`MINNOW_DATABASE_REPLACED`) so your app knows the entire dataset changed and can reload cleanly. A live query that is opened later on such a client gets the same error in its snapshot: `subscribe()` and the framework adapters do not throw it.

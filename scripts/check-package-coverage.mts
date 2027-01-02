@@ -1,6 +1,6 @@
 /**
  * Enforce the exact `vitest.config.ts` coverage floors for one or more companion packages
- * (`devtools`, `export`, `kysely`, `react`) on a PR without running the full 7-shard core suite.
+ * (`FAST_COVERAGE_PACKAGES`) on a PR without running the full 7-shard core suite.
  *
  *   pnpm exec vite-node scripts/check-package-coverage.mts export kysely
  *   pnpm exec vite-node scripts/check-package-coverage.mts --json '["export","kysely"]'
@@ -50,10 +50,9 @@ const result = spawnSync(
     "exec",
     "vitest",
     "run",
-    "--project",
-    "unit",
+    // Every project: an adapter's tests are in its own, and the paths below keep the rest out.
     "--coverage",
-    ...requested.map((p) => `packages/${p}`),
+    ...requested.map((p) => `packages/${p}/`),
   ],
   {
     cwd: root,

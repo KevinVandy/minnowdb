@@ -1,0 +1,159 @@
+---
+title: Lit controllers
+description: Show Minnow live queries in Lit elements with LiveQueryController and LiveSelectorController.
+---
+
+`@minnowdb/lit` reads a live query in a Lit 3 element and updates the element when the result changes. It works with `db.liveQuery()` and with the live queries of [`@minnowdb/kysely`](/docs/adapters/kysely).
+
+```bash
+npm install @minnowdb/core @minnowdb/lit
+```
+
+The examples import `db` from the [worker setup](/docs/installation?framework=lit#standard-browser-setup-recommended).
+
+The examples use Lit's decorators. For Vite to compile them, set `"experimentalDecorators": true` under `compilerOptions` in `tsconfig.json`.
+
+## Read a live query
+
+Create the store once, outside the element. `LiveQueryController` subscribes while the element is connected, and `value` is the current snapshot:
+
+```ts
+import { html, LitElement } from "lit";
+import { customElement } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import { LiveQueryController } from "@minnowdb/lit";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+@customElement("pending-orders")
+export class PendingOrders extends LitElement {
+  readonly #orders = new LiveQueryController(this, pendingOrders);
+
+  override render() {
+    const snap = this.#orders.value;
+    if (snap.status === "loading") return html`<p>Loading orders…</p>`;
+    if (snap.status === "error") return html`<p>Error: ${String(snap.error)}</p>`;
+
+    return html`
+      <ul>
+        ${repeat(
+          snap.rows,
+          (order) => order.order_id,
+          (order) => html`<li>Order #${order.order_id}: $${order.total}</li>`,
+        )}
+      </ul>
+    `;
+  }
+}
+```
+
+`value` is the store's own snapshot object. Treat its rows as read-only.
+
+## Change parameters and close the store
+
+The controller also takes a function that returns a store, and follows the store when it changes. It calls the function each time it reads a value, so return the same store until a parameter changes. A function such as `() => db.liveQuery(...)` would create a store on every read. The controller never closes a store. Close the old one when you replace it, and the last one when the element disconnects:
+
+```ts
+import { html, LitElement } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import type { LiveStore } from "@minnowdb/core/live";
+import { LiveQueryController } from "@minnowdb/lit";
+import { db } from "./db";
+
+type OrderRow = { order_id: number; total: number };
+
+@customElement("customer-orders")
+export class CustomerOrders extends LitElement {
+  @property({ type: Number }) accessor customerId = 0;
+
+  #open: { customerId: number; store: LiveStore<OrderRow> } | undefined;
+  readonly #orders = new LiveQueryController(this, () => this.#storeForCustomer(), {
+    staleWhileRevalidate: true,
+  });
+
+  #storeForCustomer() {
+    if (this.#open?.customerId !== this.customerId) {
+      void this.#open?.store.close();
+      const store = db.liveQuery<OrderRow>(
+        `SELECT order_id, total FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 50`,
+        [this.customerId],
+        { key: "order_id" },
+      );
+      this.#open = { customerId: this.customerId, store };
+    }
+    return this.#open.store;
+  }
+
+  override shouldUpdate() {
+    return this.isConnected;
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    void this.#open?.store.close();
+    this.#open = undefined;
+  }
+
+  override render() {
+    const snap = this.#orders.value;
+    if (snap.status === "error") return html`<p>Error: ${String(snap.error)}</p>`;
+
+    return html`
+      <ul>
+        ${repeat(
+          snap.rows,
+          (order) => order.order_id,
+          (order) => html`<li>Order #${order.order_id}: $${order.total}</li>`,
+        )}
+      </ul>
+    `;
+  }
+}
+```
+
+An element can leave the page while an update is still waiting. `shouldUpdate` skips that update, which would otherwise open a store that nothing closes. Do not use `shouldUpdate` to wait for data, because the controller subscribes during an update. An element that connects again gets a new store, because `disconnectedCallback` clears the closed one.
+
+A store that lives as long as your app, such as `pendingOrders` above, can stay open. While nothing subscribes to it, its query does not run.
+
+## Keep the previous rows while parameters change
+
+With `staleWhileRevalidate: true`, as in the example above, `value` stays the last `"ready"` snapshot while the new store loads. Without it, the snapshot is `"loading"` with no rows after each change. An `"error"` snapshot is always shown, and never kept.
+
+## Select part of a result
+
+`LiveSelectorController` updates the element only when the selected value changes:
+
+```ts
+import { html, LitElement } from "lit";
+import { customElement } from "lit/decorators.js";
+import { LiveSelectorController } from "@minnowdb/lit";
+
+@customElement("order-count")
+export class OrderCount extends LitElement {
+  readonly #count = new LiveSelectorController(this, pendingOrders, {
+    select: (snap) => snap.rows.length,
+  });
+
+  override render() {
+    return html`<span>Showing ${this.#count.value} orders</span>`;
+  }
+}
+```
+
+`select` can receive a `"loading"` snapshot, which has no rows.
+
+`select` can read the element's reactive properties. If it returns a new object or array each time, pass `isEqual` to compare the old value with the new one. The default is `Object.is`.
+
+## Server rendering
+
+Minnow runs in the browser, and `db.ts` cannot run on a server. Import the modules that define these elements only in the browser. Until then the page shows the content you put inside the tag:
+
+```html
+<pending-orders><p>Loading orders…</p></pending-orders>
+```

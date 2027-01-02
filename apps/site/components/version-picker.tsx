@@ -11,6 +11,7 @@ import {
   versionsUrl,
   type VersionList,
 } from "@/lib/versions";
+import { SidebarSelect } from "@/components/sidebar-select";
 
 /**
  * Which version's documentation this is, and a way to any other.
@@ -53,9 +54,8 @@ export function VersionPicker() {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <select
+      <SidebarSelect
         aria-label="Documentation version"
-        className="w-full rounded-lg border border-fd-border bg-fd-card px-2.5 py-1.5 text-sm text-fd-foreground"
         value={buildVersion.path}
         onChange={(event) => {
           const target = options.find((version) => version.path === event.target.value);
@@ -68,7 +68,7 @@ export function VersionPicker() {
             {version.path === list.current.path ? ` (${currentTag})` : ""}
           </option>
         ))}
-      </select>
+      </SidebarSelect>
       {isArchived ? (
         <a
           className="text-xs text-fd-muted-foreground underline underline-offset-2"

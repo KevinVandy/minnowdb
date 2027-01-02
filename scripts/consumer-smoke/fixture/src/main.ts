@@ -11,6 +11,8 @@ import { createKysely } from "@minnowdb/kysely";
 import { useLiveQuery } from "@minnowdb/react";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { mount, unmount } from "svelte";
+import SvelteProbe from "./SvelteProbe.svelte";
 
 const items = table("items", {
   id: column.integer().unique(),
@@ -32,6 +34,7 @@ interface SmokeResult {
   restoredRows: number;
   reopenedRows: number;
   reactText: string;
+  svelteText: string;
   devtoolsMounted: boolean;
 }
 
@@ -156,6 +159,24 @@ async function reactProbe(rowCount: number): Promise<string> {
   }
 }
 
+/** The one adapter whose package ships source its consumer's compiler has to finish. */
+async function svelteProbe(rowCount: number): Promise<string> {
+  const node = document.createElement("div");
+  document.body.append(node);
+  const snapshot = { status: "ready" as const, rows: Array.from({ length: rowCount }) };
+  const store = { subscribe: () => () => undefined, getSnapshot: () => snapshot };
+  const probe = mount(SvelteProbe, { target: node, props: { store } });
+  try {
+    return await waitFor(
+      () => (node.textContent === `${String(rowCount)} rows` ? node.textContent : undefined),
+      "the Svelte adapter",
+    );
+  } finally {
+    await unmount(probe);
+    node.remove();
+  }
+}
+
 async function runConsumerSmoke(): Promise<SmokeResult> {
   const identity = crypto.randomUUID();
   const indexedDbName = `minnow-consumer-idb-${identity}`;
@@ -215,6 +236,7 @@ async function runConsumerSmoke(): Promise<SmokeResult> {
     const devtoolsMounted = mounted.element.shadowRoot !== null;
     mounted.destroy();
     const reactText = await reactProbe(liveResult.rows.length);
+    const svelteText = await svelteProbe(liveResult.rows.length);
 
     const snapshot = await collectBytes(indexedDbClient.exportSnapshotStream());
     const summary = readSnapshotSummary(snapshot);
@@ -252,6 +274,7 @@ async function runConsumerSmoke(): Promise<SmokeResult> {
       restoredRows: restored.rowCount,
       reopenedRows: reopened.rowCount,
       reactText,
+      svelteText,
       devtoolsMounted,
     };
   } finally {

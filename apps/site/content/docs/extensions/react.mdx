@@ -29,7 +29,7 @@ Read the latest snapshot (`status`, `rows`, `error`) and re-render automatically
 import { useLiveQuery } from "@minnowdb/react";
 import { db } from "./db";
 
-const pendingOrders = db.liveQuery<{ order_id: number; total: string }>(
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
   `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
   [],
   { key: "order_id" },
@@ -61,7 +61,7 @@ import type { LiveStore, LiveStoreSnapshot } from "@minnowdb/core/live";
 import { useLiveQuery, type LiveExternalStore } from "@minnowdb/react";
 import { db } from "./db";
 
-type OrderRow = { order_id: number; total: string };
+type OrderRow = { order_id: number; total: number };
 
 const IDLE_SNAPSHOT: LiveStoreSnapshot<OrderRow> = { status: "loading", rows: [] };
 const IDLE_STORE: LiveExternalStore<LiveStoreSnapshot<OrderRow>> = {

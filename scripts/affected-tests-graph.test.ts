@@ -46,6 +46,13 @@ const files: Record<string, string> = {
   "snapshot.test.ts":
     'import { it } from "vitest";\nimport { snapshot } from "./scripts/pglite-snapshot.client.ts";\n' +
     'it("snapshot", () => void snapshot);\n',
+  // A package with a project of its own: Vite names its modules from that root, not the checkout's.
+  "packages/fw/src/index.ts": "export const live = 1;\n",
+  "packages/fw/src/View.svelte": 'import { live } from "./index.ts";\nexport default live;\n',
+  "packages/fw/src/direct.test.ts":
+    'import { it } from "vitest";\nimport { live } from "./index.ts";\nit("x", () => void live);\n',
+  "packages/fw/src/component.test.ts":
+    'import { it } from "vitest";\nimport View from "./View.svelte";\nit("x", () => void View);\n',
   // Sees its input through an import edge only.
   "plain.test.ts":
     'import { it } from "vitest";\nimport { value } from "./one.ts";\nit("x", () => void value);\n',
@@ -97,3 +104,31 @@ it("selects consumers whose inputs no import edge shows", async () => {
     await vitest.close();
   }
 }, 60_000);
+
+it("follows a project with its own root, and its components", async () => {
+  const vitest = await createVitest("test", {
+    root,
+    config: false,
+    watch: false,
+    run: true,
+    projects: [
+      {
+        root: join(root, "packages/fw"),
+        // Stands in for a framework's compiler.
+        plugins: [
+          { name: "component", transform: (code, id) => (id.endsWith(".svelte") ? code : null) },
+        ],
+        test: { name: "fw", include: ["src/*.test.ts"] },
+      },
+    ],
+  });
+  try {
+    const nodes = await testNodes(vitest);
+    expect(selectTests(nodes, ["packages/fw/src/index.ts"]).files).toEqual([
+      "packages/fw/src/component.test.ts",
+      "packages/fw/src/direct.test.ts",
+    ]);
+  } finally {
+    await vitest.close();
+  }
+});

@@ -156,6 +156,76 @@
           "description": "React external-store hooks for live query snapshots."
         }
       ]
+    },
+    {
+      "name": "@minnowdb/preact",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "description": "Preact external-store hooks for live query snapshots."
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/vue",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "description": "Vue composables that return live query snapshots as shallow refs."
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/solid",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "description": "Solid accessors for live query snapshots."
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/svelte",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "description": "Svelte reactive readers for live query snapshots."
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/angular",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "description": "Angular signals for live query snapshots."
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/lit",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "description": "Lit reactive controllers for live query snapshots."
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/alpine",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "description": "Alpine.js reactive readers for live query snapshots, and the plugin that gives them the page's Alpine."
+        }
+      ]
     }
   ]
 }

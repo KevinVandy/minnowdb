@@ -12,9 +12,10 @@
  *   /llms-full.txt   the whole documentation set in one file
  *
  * The custom components the pages use are expanded rather than dropped, because what they render
- * is content: a callout becomes a blockquote, and the SQL feature matrix becomes a table of all
- * SQL forms. An unrecognised component stops the build — a `.md` twin with raw JSX in it would be
- * a page that quietly lies about what the site says.
+ * is content: a callout becomes a blockquote, the SQL feature matrix becomes a table of all SQL
+ * forms, and a block that differs by framework prints every framework. An unrecognised component
+ * stops the build — a `.md` twin with raw JSX in it would be a page that quietly lies about what
+ * the site says.
  *
  * Everything is written under the build's base path, so an archived version has its own
  * llms.txt describing its own release rather than pointing at the current one.
@@ -22,6 +23,8 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { frameworkPanelsToMarkdown } from "../lib/framework-panels.ts";
+import { frameworks } from "../lib/frameworks.ts";
 
 const siteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const contentRoot = path.join(siteRoot, "content/docs");
@@ -148,7 +151,8 @@ function calloutToBlockquote(_match, attributes, inner) {
 /** Site-relative links become absolute, and links into the docs point at the markdown twin. */
 function absoluteLinks(markdown) {
   return markdown.replace(/\]\((\/[^)\s]*)\)/g, (_match, target) => {
-    const [pathname, hash] = target.split("#");
+    // A static file has nothing to do with a query, such as the `?framework=` a page link carries.
+    const [pathname, hash] = target.replace(/\?[^#]*/, "").split("#");
     if (!pathname.startsWith("/docs"))
       return `](${url(pathname)}${hash === undefined ? "" : `#${hash}`})`;
     const trimmed = pathname.replace(/\/$/, "");
@@ -178,7 +182,12 @@ function proseOnly(markdown) {
 }
 
 function toMarkdown(page) {
-  let body = page.body;
+  let body;
+  try {
+    body = frameworkPanelsToMarkdown(page.body, frameworks);
+  } catch (error) {
+    throw new Error(`${page.slug.join("/") || "index"}: ${error.message}`, { cause: error });
+  }
   body = body.replace(/<Callout([^>]*)>([\s\S]*?)<\/Callout>/g, calloutToBlockquote);
   body = body.replace(/<\/?Steps>\n?/g, "").replace(/<\/?Step>\n?/g, "");
   body = body.replace(/<SqlFeatureMatrix\s+status="(\w+)"\s*\/>/g, (_match, status) =>
@@ -287,6 +296,10 @@ if (rules === null) {
 }
 write("/agent-rules.md", rules[1]);
 
+const frameworkPackages = frameworks
+  .flatMap((framework) => ("package" in framework ? [`\`${framework.package}\``] : []))
+  .join(", ");
+
 const summary =
   "Minnow is a columnar SQL database for the browser. It runs PostgreSQL-style SQL over durable " +
   "IndexedDB or OPFS data through direct SQL or Kysely, with no server and no " +
@@ -302,8 +315,8 @@ write(
     `Published at ${ORIGIN}. Every link below is site-relative, so this file reads the same from ` +
       "a local build as from the live site.",
     "",
-    `Engine version ${version}. \`@minnowdb/core\`, \`@minnowdb/kysely\`, \`@minnowdb/react\`, ` +
-      `\`@minnowdb/export\`, and \`@minnowdb/devtools\` ` +
+    `Engine version ${version}. \`@minnowdb/core\`, \`@minnowdb/kysely\`, ${frameworkPackages}, ` +
+      "`@minnowdb/export`, and `@minnowdb/devtools` " +
       "share a major version and move independently inside it; install them on the same major.",
     "",
     `Every page below is the markdown the site was written from. The whole set in one file is at ${url("/llms-full.txt")}, ` +

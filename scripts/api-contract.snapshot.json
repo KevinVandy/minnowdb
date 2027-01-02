@@ -2,6 +2,133 @@
   "schemaVersion": 2,
   "packages": [
     {
+      "name": "@minnowdb/alpine",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "exports": [
+            {
+              "name": "AlpineReactivity",
+              "kind": "type",
+              "declarations": [
+                "export interface AlpineReactivity {\n    reactive<T>(value: T): T;\n    raw<T>(value: T): T;\n    effect(run: () => void): () => void;\n    release(effect: () => void): void;\n}"
+              ]
+            },
+            {
+              "name": "createLiveQuery",
+              "kind": "value",
+              "declarations": [
+                "export declare function createLiveQuery<TSnapshot>(source: LiveSource<TSnapshot>, options?: CreateLiveQueryOptions): LiveValue<TSnapshot>;"
+              ]
+            },
+            {
+              "name": "CreateLiveQueryOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface CreateLiveQueryOptions {\n    readonly staleWhileRevalidate?: boolean;\n}"
+              ]
+            },
+            {
+              "name": "createLiveSelector",
+              "kind": "value",
+              "declarations": [
+                "export declare function createLiveSelector<TSnapshot, TSelected>(source: LiveSource<TSnapshot>, options: CreateLiveSelectorOptions<TSnapshot, TSelected>): LiveValue<TSelected>;"
+              ]
+            },
+            {
+              "name": "CreateLiveSelectorOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface CreateLiveSelectorOptions<TSnapshot, TSelected> {\n    readonly select: (snapshot: TSnapshot) => TSelected;\n    readonly isEqual?: (previous: TSelected, next: TSelected) => boolean;\n}"
+              ]
+            },
+            {
+              "name": "LiveExternalStore",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveExternalStore<out TSnapshot> {\n    readonly getSnapshot: () => TSnapshot;\n    readonly subscribe: (listener: () => void) => () => void;\n}"
+              ]
+            },
+            {
+              "name": "LiveSource",
+              "kind": "type",
+              "declarations": [
+                "export type LiveSource<TSnapshot> = LiveExternalStore<TSnapshot> | (() => LiveExternalStore<TSnapshot>);"
+              ]
+            },
+            {
+              "name": "LiveValue",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveValue<out TValue> {\n    readonly value: TValue;\n    readonly destroy: () => void;\n}"
+              ]
+            },
+            {
+              "name": "minnowPlugin",
+              "kind": "value",
+              "declarations": [
+                "export declare function minnowPlugin(alpine: AlpineReactivity): void;"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/angular",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "exports": [
+            {
+              "name": "injectLiveQuery",
+              "kind": "value",
+              "declarations": [
+                "export declare function injectLiveQuery<TSnapshot>(source: LiveSource<TSnapshot>, options?: InjectLiveQueryOptions): Signal<TSnapshot>;"
+              ]
+            },
+            {
+              "name": "InjectLiveQueryOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface InjectLiveQueryOptions {\n    readonly staleWhileRevalidate?: boolean;\n}"
+              ]
+            },
+            {
+              "name": "injectLiveSelector",
+              "kind": "value",
+              "declarations": [
+                "export declare function injectLiveSelector<TSnapshot, TSelected>(source: LiveSource<TSnapshot>, options: InjectLiveSelectorOptions<TSnapshot, TSelected>): Signal<TSelected>;"
+              ]
+            },
+            {
+              "name": "InjectLiveSelectorOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface InjectLiveSelectorOptions<TSnapshot, TSelected> {\n    readonly select: (snapshot: TSnapshot) => TSelected;\n    readonly isEqual?: (previous: TSelected, next: TSelected) => boolean;\n}"
+              ]
+            },
+            {
+              "name": "LiveExternalStore",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveExternalStore<out TSnapshot> {\n    readonly getSnapshot: () => TSnapshot;\n    readonly subscribe: (listener: () => void) => () => void;\n}"
+              ]
+            },
+            {
+              "name": "LiveSource",
+              "kind": "type",
+              "declarations": [
+                "export type LiveSource<TSnapshot> = LiveExternalStore<TSnapshot> | (() => LiveExternalStore<TSnapshot>);"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "@minnowdb/core",
       "entries": [
         {
@@ -4167,6 +4294,105 @@
       ]
     },
     {
+      "name": "@minnowdb/lit",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "exports": [
+            {
+              "name": "LiveExternalStore",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveExternalStore<out TSnapshot> {\n    readonly getSnapshot: () => TSnapshot;\n    readonly subscribe: (listener: () => void) => () => void;\n}"
+              ]
+            },
+            {
+              "name": "LiveQueryController",
+              "kind": "type-and-value",
+              "declarations": [
+                "export declare class LiveQueryController<TSnapshot> extends LiveController<TSnapshot, TSnapshot> {\n    constructor(host: ReactiveControllerHost, source: LiveSource<TSnapshot>, options?: LiveQueryControllerOptions);\n}"
+              ]
+            },
+            {
+              "name": "LiveQueryControllerOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveQueryControllerOptions {\n    readonly staleWhileRevalidate?: boolean;\n}"
+              ]
+            },
+            {
+              "name": "LiveSelectorController",
+              "kind": "type-and-value",
+              "declarations": [
+                "export declare class LiveSelectorController<TSnapshot, TSelected> extends LiveController<TSnapshot, TSelected> {\n    constructor(host: ReactiveControllerHost, source: LiveSource<TSnapshot>, options: LiveSelectorControllerOptions<TSnapshot, TSelected>);\n}"
+              ]
+            },
+            {
+              "name": "LiveSelectorControllerOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveSelectorControllerOptions<TSnapshot, TSelected> {\n    readonly select: (snapshot: TSnapshot) => TSelected;\n    readonly isEqual?: (previous: TSelected, next: TSelected) => boolean;\n}"
+              ]
+            },
+            {
+              "name": "LiveSource",
+              "kind": "type",
+              "declarations": [
+                "export type LiveSource<TSnapshot> = LiveExternalStore<TSnapshot> | (() => LiveExternalStore<TSnapshot>);"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/preact",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "exports": [
+            {
+              "name": "LiveExternalStore",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveExternalStore<out TSnapshot> {\n    readonly getSnapshot: () => TSnapshot;\n    readonly subscribe: (listener: () => void) => () => void;\n}"
+              ]
+            },
+            {
+              "name": "useLiveQuery",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveQuery<TSnapshot>(store: LiveExternalStore<TSnapshot>, options?: UseLiveQueryOptions): TSnapshot;"
+              ]
+            },
+            {
+              "name": "UseLiveQueryOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveQueryOptions {\n    readonly staleWhileRevalidate?: boolean;\n}"
+              ]
+            },
+            {
+              "name": "useLiveSelector",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveSelector<TSnapshot, TSelected>(store: LiveExternalStore<TSnapshot>, options: UseLiveSelectorOptions<TSnapshot, TSelected>): TSelected;"
+              ]
+            },
+            {
+              "name": "UseLiveSelectorOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveSelectorOptions<TSnapshot, TSelected> {\n    readonly select: (snapshot: TSnapshot) => TSelected;\n    readonly isEqual?: (previous: TSelected, next: TSelected) => boolean;\n}"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "@minnowdb/react",
       "entries": [
         {
@@ -4227,6 +4453,158 @@
               "kind": "value",
               "declarations": [
                 "export declare function useSuspenseLiveQuery<TSnapshot extends StatusSnapshot>(query: RefreshableLiveExternalStore<TSnapshot>, options?: Omit<UseLiveQueryOptions, \"suspense\">): SettledLiveSnapshot<TSnapshot>;"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/solid",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "exports": [
+            {
+              "name": "LiveExternalStore",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveExternalStore<out TSnapshot> {\n    readonly getSnapshot: () => TSnapshot;\n    readonly subscribe: (listener: () => void) => () => void;\n}"
+              ]
+            },
+            {
+              "name": "LiveSource",
+              "kind": "type",
+              "declarations": [
+                "export type LiveSource<TSnapshot> = LiveExternalStore<TSnapshot> | (() => LiveExternalStore<TSnapshot>);"
+              ]
+            },
+            {
+              "name": "useLiveQuery",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveQuery<TSnapshot>(source: LiveSource<TSnapshot>, options?: UseLiveQueryOptions): Accessor<TSnapshot>;"
+              ]
+            },
+            {
+              "name": "UseLiveQueryOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveQueryOptions {\n    readonly staleWhileRevalidate?: boolean;\n}"
+              ]
+            },
+            {
+              "name": "useLiveSelector",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveSelector<TSnapshot, TSelected>(source: LiveSource<TSnapshot>, options: UseLiveSelectorOptions<TSnapshot, TSelected>): Accessor<TSelected>;"
+              ]
+            },
+            {
+              "name": "UseLiveSelectorOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveSelectorOptions<TSnapshot, TSelected> {\n    readonly select: (snapshot: TSnapshot) => TSelected;\n    readonly isEqual?: (previous: TSelected, next: TSelected) => boolean;\n}"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/svelte",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "exports": [
+            {
+              "name": "LiveExternalStore",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveExternalStore<out TSnapshot> {\n    readonly getSnapshot: () => TSnapshot;\n    readonly subscribe: (listener: () => void) => () => void;\n}"
+              ]
+            },
+            {
+              "name": "LiveQuerySource",
+              "kind": "type",
+              "declarations": [
+                "export type LiveQuerySource<TSnapshot> = LiveExternalStore<TSnapshot> | (() => LiveExternalStore<TSnapshot>);"
+              ]
+            },
+            {
+              "name": "useLiveQuery",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveQuery<TSnapshot>(source: LiveQuerySource<TSnapshot>, options?: UseLiveQueryOptions): {\n    readonly current: TSnapshot;\n};"
+              ]
+            },
+            {
+              "name": "UseLiveQueryOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveQueryOptions {\n    readonly staleWhileRevalidate?: boolean;\n}"
+              ]
+            },
+            {
+              "name": "useLiveSelector",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveSelector<TSnapshot, TSelected>(source: LiveQuerySource<TSnapshot>, options: UseLiveSelectorOptions<TSnapshot, TSelected>): {\n    readonly current: TSelected;\n};"
+              ]
+            },
+            {
+              "name": "UseLiveSelectorOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveSelectorOptions<TSnapshot, TSelected> {\n    readonly select: (snapshot: TSnapshot) => TSelected;\n    readonly isEqual?: (previous: TSelected, next: TSelected) => boolean;\n}"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "@minnowdb/vue",
+      "entries": [
+        {
+          "subpath": ".",
+          "audience": "application",
+          "exports": [
+            {
+              "name": "LiveExternalStore",
+              "kind": "type",
+              "declarations": [
+                "export interface LiveExternalStore<out TSnapshot> {\n    readonly getSnapshot: () => TSnapshot;\n    readonly subscribe: (listener: () => void) => () => void;\n}"
+              ]
+            },
+            {
+              "name": "useLiveQuery",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveQuery<TSnapshot>(source: MaybeRefOrGetter<LiveExternalStore<TSnapshot>>, options?: UseLiveQueryOptions): Readonly<ShallowRef<TSnapshot>>;"
+              ]
+            },
+            {
+              "name": "UseLiveQueryOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveQueryOptions {\n    readonly staleWhileRevalidate?: boolean;\n}"
+              ]
+            },
+            {
+              "name": "useLiveSelector",
+              "kind": "value",
+              "declarations": [
+                "export declare function useLiveSelector<TSnapshot, TSelected>(source: MaybeRefOrGetter<LiveExternalStore<TSnapshot>>, options: UseLiveSelectorOptions<TSnapshot, TSelected>): Readonly<ShallowRef<TSelected>>;"
+              ]
+            },
+            {
+              "name": "UseLiveSelectorOptions",
+              "kind": "type",
+              "declarations": [
+                "export interface UseLiveSelectorOptions<TSnapshot, TSelected> {\n    readonly select: (snapshot: TSnapshot) => TSelected;\n    readonly isEqual?: (previous: TSelected, next: TSelected) => boolean;\n}"
               ]
             }
           ]

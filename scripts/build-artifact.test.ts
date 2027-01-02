@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { recordBuildArtifact, verifyBuildArtifact } from "./build-artifact.mts";
+import { buildOutputs, recordBuildArtifact, verifyBuildArtifact } from "./build-artifact.mts";
 
 const dirs: string[] = [];
 
@@ -68,5 +68,31 @@ describe("build-artifact manifest", () => {
 
     rmSync(join(root, "dist/b.js"));
     expect(() => verifyBuildArtifact(options)).toThrow(/listed in manifest is missing/u);
+  });
+
+  it("finds the output of every package the build compiles, built or not", () => {
+    const root = makeTempDir();
+    for (const name of ["vue", "core"]) {
+      mkdirSync(join(root, "packages", name), { recursive: true });
+      writeFileSync(join(root, "packages", name, "tsconfig.json"), "{}\n");
+    }
+    // A directory with only stale output is not a package.
+    mkdirSync(join(root, "packages/removed/dist"), { recursive: true });
+
+    const targets = buildOutputs(root);
+    expect(targets).toEqual([
+      "packages/core/dist",
+      "packages/vue/dist",
+      "apps/site/public/playground-types.json",
+    ]);
+    expect(() =>
+      recordBuildArtifact({
+        root,
+        manifestPath: "build.sha256",
+        commitPath: "build.commit",
+        commit: "abc123",
+        targets,
+      }),
+    ).toThrow(/target is missing: packages\/core\/dist/u);
   });
 });

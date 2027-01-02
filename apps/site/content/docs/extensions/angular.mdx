@@ -1,0 +1,155 @@
+---
+title: Angular signals
+description: Show Minnow live queries in Angular components with injectLiveQuery and injectLiveSelector.
+---
+
+`@minnowdb/angular` reads a live query in an Angular 22 component as a signal. It works with `db.liveQuery()` and with the live queries of [`@minnowdb/kysely`](/docs/adapters/kysely). You need no module or provider.
+
+```bash
+npm install @minnowdb/core @minnowdb/angular
+```
+
+The examples import `db` from the [worker setup](/docs/installation?framework=angular#standard-browser-setup-recommended).
+
+## Read a live query
+
+Create the store once, outside the component. Call `injectLiveQuery` in an injection context, such as a field initializer. It subscribes for you, and unsubscribes when the component is destroyed:
+
+```ts
+import { Component } from "@angular/core";
+import { injectLiveQuery } from "@minnowdb/angular";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+@Component({
+  selector: "app-pending-orders",
+  template: `
+    @let snap = orders();
+    @if (snap.status === "loading") {
+      <p>Loading orders…</p>
+    } @else if (snap.status === "error") {
+      <p>Error: {{ snap.error }}</p>
+    } @else {
+      <ul>
+        @for (order of snap.rows; track order.order_id) {
+          <li>Order #{{ order.order_id }}: {{ order.total }}</li>
+        }
+      </ul>
+    }
+  `,
+})
+export class PendingOrders {
+  protected readonly orders = injectLiveQuery(pendingOrders);
+}
+```
+
+The signal holds the store's own snapshot object. Treat its rows as read-only.
+
+## Change parameters and close the store
+
+`injectLiveQuery` also takes a signal that holds a store, and follows the store when it changes. It never closes one. Create the store in a `computed`, and close each store in the cleanup of an `effect`:
+
+```ts
+import { Component, computed, effect, input } from "@angular/core";
+import { injectLiveQuery } from "@minnowdb/angular";
+import { db } from "./db";
+
+@Component({
+  selector: "app-customer-orders",
+  template: `
+    @let snap = orders();
+    @if (snap.status === "error") {
+      <p>Error: {{ snap.error }}</p>
+    } @else {
+      <ul>
+        @for (order of snap.rows; track order.order_id) {
+          <li>Order #{{ order.order_id }}: {{ order.total }}</li>
+        }
+      </ul>
+    }
+  `,
+})
+export class CustomerOrders {
+  readonly customerId = input.required<number>();
+
+  private readonly store = computed(() =>
+    db.liveQuery<{ order_id: number; total: number }>(
+      `SELECT order_id, total FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 50`,
+      [this.customerId()],
+      { key: "order_id" },
+    ),
+  );
+  protected readonly orders = injectLiveQuery(this.store, { staleWhileRevalidate: true });
+
+  constructor() {
+    effect((onCleanup) => {
+      const current = this.store();
+      onCleanup(() => void current.close());
+    });
+  }
+}
+```
+
+The cleanup runs when `customerId` changes and when the component is destroyed. Pass the computed, not a function that calls `db.liveQuery()`, so that the adapter and your cleanup use the same store.
+
+A store that lives as long as your app, such as `pendingOrders` above, can stay open. While nothing subscribes to it, its query does not run.
+
+If a `db.liveQuery()` store is already closed, reading the signal throws a `ClientClosedError`. In a template, Angular gives the error to your `ErrorHandler`. In Angular versions that have `@boundary`, the nearest block also shows its `@error` content.
+
+## Keep the previous rows while parameters change
+
+With `staleWhileRevalidate: true`, as in the example above, the signal keeps the last `"ready"` snapshot while the new store loads. Without it, the snapshot is `"loading"` with no rows after each change. An `"error"` snapshot is always shown, and never kept.
+
+## Select part of a result
+
+The signal from `injectLiveSelector` changes only when the selected value does:
+
+```ts
+import { Component } from "@angular/core";
+import { injectLiveSelector } from "@minnowdb/angular";
+
+@Component({
+  selector: "app-order-count",
+  template: `<span>Showing {{ count() }} orders</span>`,
+})
+export class OrderCount {
+  protected readonly count = injectLiveSelector(pendingOrders, {
+    select: (snap) => snap.rows.length,
+  });
+}
+```
+
+`select` can receive a `"loading"` snapshot, which has no rows.
+
+If `select` reads a signal, a change there selects again. If it returns a new object or array each time, pass `isEqual` to compare the old value with the new one. The default is `Object.is`.
+
+## Server rendering
+
+Minnow runs in the browser, and `db.ts` cannot run on a server. Put the component that reads the database in a `@defer` block. A server renders only its placeholder, and the browser then loads the component:
+
+```ts
+import { Component } from "@angular/core";
+import { PendingOrders } from "./pending-orders";
+
+@Component({
+  selector: "app-orders-page",
+  imports: [PendingOrders],
+  template: `
+    @defer {
+      <app-pending-orders />
+    } @placeholder {
+      <p>Loading orders…</p>
+    }
+  `,
+})
+export class OrdersPage {}
+```
+
+Do not add a `hydrate` trigger to that block, because the server would then render the component.
+
+If you pass the functions a store that does work on a server, they read its snapshot there and do not subscribe.

@@ -57,7 +57,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["*.js", "*.ts", "**/*.mjs", "scripts/**/*.{ts,mts}"],
+    files: ["*.js", "*.ts", "**/*.mjs", "scripts/**/*.{ts,mts}", "packages/*/vitest*.config.ts"],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: { globals: { ...globals.node } },
   },

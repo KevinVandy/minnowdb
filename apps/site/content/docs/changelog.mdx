@@ -7,6 +7,33 @@ Release notes are listed newest first. Each entry names the packages published f
 commit; an omitted package did not change. See [Support & versioning](/docs/reference/versioning)
 for the semver and stored-format compatibility policy.
 
+## Framework adapters 1.0.0 — January 2027
+
+Release packages: `@minnowdb/preact@1.0.0`, `@minnowdb/vue@1.0.0`, `@minnowdb/solid@1.0.0`,
+`@minnowdb/svelte@1.0.0`, `@minnowdb/angular@1.0.0`, `@minnowdb/lit@1.0.0`,
+`@minnowdb/alpine@1.0.0`.
+
+First release of seven live-query adapters beside `@minnowdb/react`. `@minnowdb/core` does not
+change.
+
+### What's new
+
+- **One package per framework.** [Preact](/docs/extensions/preact) 11, [Vue](/docs/extensions/vue) 3,
+  [Solid](/docs/extensions/solid) 2, [Svelte](/docs/extensions/svelte) 5,
+  [Angular](/docs/extensions/angular) 22, [Lit](/docs/extensions/lit) 3, and
+  [Alpine](/docs/extensions/alpine) 3. Each one supports the latest major version of its framework.
+- **The same two reads in each.** One returns the whole snapshot, and can keep the previous rows
+  while a new query loads (`staleWhileRevalidate`). The other returns a selection and updates only
+  when that selection changes. They accept `db.liveQuery()` stores and the live queries of
+  `@minnowdb/kysely`.
+- **Stores stay yours.** An adapter unsubscribes with its component and never closes a store. Close
+  a store you create for changing parameters, as each guide shows.
+
+### Migration & stored format
+
+- **No stored-format changes**, and nothing to migrate. Each adapter needs `@minnowdb/core` 1.0.1 or
+  later.
+
 ## 1.0.1 — December 31, 2026
 
 Release packages: `@minnowdb/core@1.0.1`, `@minnowdb/kysely@1.0.1`, `@minnowdb/react@1.0.1`,

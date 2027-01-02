@@ -1,0 +1,47 @@
+{
+  "name": "@minnowdb/lit",
+  "version": "1.0.0",
+  "description": "Lit reactive controllers for Minnow live queries.",
+  "license": "MIT",
+  "author": "Eric Wilhite",
+  "homepage": "https://minnowdb.com/docs/extensions/lit/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ericwilhite/minnow.git",
+    "directory": "packages/lit"
+  },
+  "bugs": "https://github.com/ericwilhite/minnow/issues",
+  "keywords": [
+    "database",
+    "lit",
+    "live-query",
+    "minnow"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/**/*.spec.*",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo"
+  ],
+  "peerDependencies": {
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "lit": ">=3.0.0 <4.0.0"
+  },
+  "devDependencies": {
+    "@minnowdb/adapter-conformance": "workspace:*",
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "lit": "^3.3.3"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/prepare-package.mjs"
+  }
+}

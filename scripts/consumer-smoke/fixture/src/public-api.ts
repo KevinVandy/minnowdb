@@ -24,7 +24,14 @@ import type * as Devtools from "@minnowdb/devtools";
 import type * as Export from "@minnowdb/export";
 import type * as Kysely from "@minnowdb/kysely";
 import type * as KyselyHelpers from "@minnowdb/kysely/helpers";
+import type * as AlpineAdapter from "@minnowdb/alpine";
+import type * as AngularAdapter from "@minnowdb/angular";
+import type * as LitAdapter from "@minnowdb/lit";
+import type * as PreactAdapter from "@minnowdb/preact";
 import type * as ReactAdapter from "@minnowdb/react";
+import type * as SolidAdapter from "@minnowdb/solid";
+import type * as SvelteAdapter from "@minnowdb/svelte";
+import type * as VueAdapter from "@minnowdb/vue";
 import postgresFeatureProfile from "@minnowdb/core/postgres-feature-profile.json" with { type: "json" };
 import corePackage from "@minnowdb/core/package.json" with { type: "json" };
 import sqlFeatureMatrix from "@minnowdb/core/sql-feature-matrix.json" with { type: "json" };
@@ -51,7 +58,14 @@ export type InstalledPublicApis = readonly [
   typeof Export,
   typeof Kysely,
   typeof KyselyHelpers,
+  typeof AlpineAdapter,
+  typeof AngularAdapter,
+  typeof LitAdapter,
+  typeof PreactAdapter,
   typeof ReactAdapter,
+  typeof SolidAdapter,
+  typeof SvelteAdapter,
+  typeof VueAdapter,
 ];
 
 export type InstalledPublicJson = readonly [

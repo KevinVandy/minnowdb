@@ -31,6 +31,7 @@ interface PackageManifest {
   name: string;
   version: string;
   private?: boolean;
+  peerDependencies?: Record<string, string>;
   directory: string;
 }
 
@@ -100,13 +101,30 @@ function writeConsumerManifest(consumerRoot: string, packages: PackedPackage[]):
   const packedEntries = Object.fromEntries(
     packages.map((entry) => [entry.name, pathToFileURL(entry.archive).href]),
   );
+  // Every framework and library a package asks its consumer for, at the version tested here.
+  const peers = Object.fromEntries(
+    packages.flatMap((entry) =>
+      Object.keys(entry.peerDependencies ?? {})
+        .filter((name) => !name.startsWith("@minnowdb/"))
+        .map((name) => [
+          name,
+          installedVersion(
+            name,
+            path.relative(repoRoot, path.join(entry.directory, "package.json")),
+          ),
+        ]),
+    ),
+  );
   const dependencies: Record<string, string> = {
     ...packedEntries,
-    kysely: installedVersion("kysely", "packages/kysely/package.json"),
-    react: installedVersion("react", "packages/react/package.json"),
+    ...peers,
     "react-dom": installedVersion("react-dom", "packages/react/package.json"),
   };
   const devDependencies = {
+    "@sveltejs/vite-plugin-svelte": installedVersion(
+      "@sveltejs/vite-plugin-svelte",
+      "packages/svelte/package.json",
+    ),
     "@types/react": installedVersion("@types/react", "packages/react/package.json"),
     "@types/react-dom": installedVersion("@types/react-dom", "packages/react/package.json"),
     typescript: installedVersion("typescript"),
@@ -281,6 +299,7 @@ try {
     restoredRows: 3,
     reopenedRows: 3,
     reactText: "3 rows",
+    svelteText: "3 rows",
     devtoolsMounted: true,
   });
   console.log("Consumer browser smoke passed:", result);

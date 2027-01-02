@@ -1,0 +1,130 @@
+---
+title: Preact hooks
+description: Show Minnow live queries in Preact components with useLiveQuery and useLiveSelector.
+---
+
+`@minnowdb/preact` reads a live query in a Preact 11 component and renders again when its result changes. It works with `db.liveQuery()` and with the live queries of [`@minnowdb/kysely`](/docs/adapters/kysely). You need no context provider, and you do not need `preact/compat`.
+
+```bash
+npm install @minnowdb/core @minnowdb/preact
+```
+
+The examples import `db` from the [worker setup](/docs/installation?framework=preact#standard-browser-setup-recommended).
+
+## Read a live query
+
+Create the store once, outside the component. `useLiveQuery` subscribes when the component mounts and unsubscribes when it unmounts:
+
+```tsx
+import { useLiveQuery } from "@minnowdb/preact";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+export function PendingOrders() {
+  const snap = useLiveQuery(pendingOrders);
+
+  if (snap.status === "loading") return <p>Loading orders…</p>;
+  if (snap.status === "error") return <p>Error: {String(snap.error)}</p>;
+
+  return (
+    <ul>
+      {snap.rows.map((order) => (
+        <li key={order.order_id}>
+          Order #{order.order_id}: ${order.total}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+`snap` is the store's own snapshot object. Treat its rows as read-only.
+
+## Change parameters and close the store
+
+A query whose parameters come from props needs a new store for each value. The hooks never close a store, so close the old one when the value changes and when the component unmounts:
+
+```tsx
+import { useEffect, useMemo } from "preact/hooks";
+import { useLiveQuery } from "@minnowdb/preact";
+import { db } from "./db";
+
+export function CustomerOrders({ customerId }: { customerId: number }) {
+  const store = useMemo(
+    () =>
+      db.liveQuery<{ order_id: number; total: number }>(
+        `SELECT order_id, total FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 50`,
+        [customerId],
+        { key: "order_id" },
+      ),
+    [customerId],
+  );
+  useEffect(() => () => void store.close(), [store]);
+
+  const snap = useLiveQuery(store, { staleWhileRevalidate: true });
+  if (snap.status === "error") return <p>Error: {String(snap.error)}</p>;
+
+  return (
+    <ul>
+      {snap.rows.map((order) => (
+        <li key={order.order_id}>
+          Order #{order.order_id}: ${order.total}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+A store that lives as long as your app, such as `pendingOrders` above, can stay open. While nothing subscribes to it, its query does not run.
+
+If a `db.liveQuery()` store is already closed, the hooks throw a `ClientClosedError`. The nearest error boundary catches it. Without a boundary, it is thrown uncaught when Preact runs the component's effects, usually after the page paints.
+
+Do not copy this pattern to React. React's `<StrictMode>` runs the cleanup once and then mounts again with the same store, which is closed by then. See [React hooks](/docs/extensions/react#uselivequery).
+
+## Keep the previous rows while parameters change
+
+With `staleWhileRevalidate: true`, as in the example above, `snap` stays the last `"ready"` snapshot while the new store loads. Without it, the snapshot is `"loading"` with no rows after each change. An `"error"` snapshot is always shown, and never kept.
+
+## Select part of a result
+
+`useLiveSelector` renders the component again only when the selected value changes:
+
+```tsx
+import { useLiveSelector } from "@minnowdb/preact";
+
+export function OrderCount() {
+  const count = useLiveSelector(pendingOrders, { select: (snap) => snap.rows.length });
+  return <span>Showing {count} orders</span>;
+}
+```
+
+`select` can receive a `"loading"` snapshot, which has no rows.
+
+`select` can read props and state. If it returns a new object or array each time, pass `isEqual` to compare the old value with the new one. The default is `Object.is`.
+
+## Server rendering
+
+Minnow runs in the browser, and `db.ts` cannot run on a server. Render the loading state there, and import the component that reads the database after the page mounts:
+
+```tsx
+import type { ComponentType } from "preact";
+import { useEffect, useState } from "preact/hooks";
+
+export function OrdersPage() {
+  const [Orders, setOrders] = useState<ComponentType | null>(null);
+
+  useEffect(() => {
+    void import("./pending-orders").then((module) => setOrders(() => module.PendingOrders));
+  }, []);
+
+  return Orders === null ? <p>Loading orders…</p> : <Orders />;
+}
+```
+
+If you pass the hooks a store that does work on a server, they read its snapshot there and do not subscribe.

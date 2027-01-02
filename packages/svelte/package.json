@@ -1,0 +1,49 @@
+{
+  "name": "@minnowdb/svelte",
+  "version": "1.0.0",
+  "description": "Svelte runes for Minnow live queries.",
+  "license": "MIT",
+  "author": "Eric Wilhite",
+  "homepage": "https://minnowdb.com/docs/extensions/svelte/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ericwilhite/minnow.git",
+    "directory": "packages/svelte"
+  },
+  "bugs": "https://github.com/ericwilhite/minnow/issues",
+  "keywords": [
+    "database",
+    "live-query",
+    "minnow",
+    "svelte"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/**/*.spec.*",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo"
+  ],
+  "peerDependencies": {
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "svelte": ">=5.36.13 <6.0.0"
+  },
+  "devDependencies": {
+    "@minnowdb/adapter-conformance": "workspace:*",
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "svelte": "^5.64.0"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/prepare-package.mjs"
+  }
+}

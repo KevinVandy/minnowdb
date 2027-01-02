@@ -5,8 +5,8 @@
 #   whole-repo `format`, clean `typecheck`, whole-repo `lint`, `site:build`, `api:check:built`,
 #   `test:sql:standard`, `soak:memory`).
 # - Ordinary PRs run the affected unit tests plus targeted parity checks: companion-package
-#   coverage floors (`devtools`, `export`, `kysely`, `react`), Chromium site tests when
-#   `apps/site/**` changed, and packed consumer smoke when manifests/packaging changed.
+#   coverage floors (`FAST_COVERAGE_PACKAGES` in scripts/lib/pr-gate.mts), Chromium site tests
+#   when `apps/site/**` changed, and packed consumer smoke when manifests/packaging changed.
 # - Release PRs (any published version bump, `versions.json`, `r6-acceptance.json`, or `release`
 #   label) automatically escalate on the PR itself to the FULL main gate (all unit shards +
 #   coverage floors, Chromium/Firefox/WebKit browsers + site + consumer, Node 22) PLUS
@@ -127,8 +127,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts record
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - uses: actions/upload-artifact@v7
         if: steps.gate.outputs.full_ci != 'true'
         with:
@@ -197,8 +195,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       # --prepared: test the build above instead of rebuilding.
       - name: Test part ${{ matrix.part }}
         run: >-
@@ -214,8 +210,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Targeted per-package coverage floor check for companion packages (`devtools`, `export`,
-  # `kysely`, `react`) on non-escalated PRs so coverage drops never wait until main.
+  # Targeted per-package coverage floor check for companion packages (`FAST_COVERAGE_PACKAGES`) on
+  # non-escalated PRs so coverage drops never wait until main.
   affected-coverage:
     name: Affected companion coverage
     needs: affected-plan
@@ -237,8 +233,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - name: Enforce vitest.config.ts coverage floors for modified companion packages
         env:
           COVERAGE_PACKAGES: ${{ needs.affected-plan.outputs.coverage_packages }}
@@ -269,8 +263,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - name: Resolve Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -321,8 +313,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - name: Resolve Playwright version
         id: playwright
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
@@ -385,16 +375,13 @@ jobs:
         with:
           node-version: 24
       # site:build runs `tsc -b core kysely devtools` + Next.js static export; `test:prepare`
-      # incrementally builds the remaining packages (`export`, `react`) and playground types without
-      # recompiling `core`.
+      # incrementally builds the remaining packages and playground types without recompiling `core`.
       - name: Build site and all workspace packages
         run: pnpm run site:build && pnpm run test:prepare
       - name: Record packages build manifest
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts record
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - name: Record site export manifest
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts record
@@ -451,8 +438,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       # Consumer smoke runs in the escalated Chromium browser-matrix leg.
       - run: pnpm run release:preflight -- --built --skip-consumer
 
@@ -523,8 +508,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - uses: actions/download-artifact@v8
         with:
           pattern: durations-playwright-*
@@ -612,8 +595,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       # The blob report carries this part's results and coverage to the merge below, which is where
       # the coverage floors are judged.
       - name: Test ${{ matrix.part }}
@@ -781,8 +762,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - uses: actions/download-artifact@v8
         if: matrix.site
         with:
@@ -923,8 +902,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - uses: actions/download-artifact@v8
         if: matrix.site
         with:
@@ -1043,8 +1020,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       - uses: actions/download-artifact@v8
         with:
           pattern: durations-playwright-*
@@ -1102,8 +1077,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/install
         with:
-          # package.json declares ">=22". This job is what makes that claim true rather than
-          # aspirational — node:sqlite in particular moved between 22 and 24.
+          # package.json declares ">=22.18". This job runs the newest Node 22, because parts of Node
+          # such as node:sqlite changed between 22 and 24. It does not prove the 22.18 floor.
           node-version: 22
       - if: matrix.build
         run: pnpm run build
@@ -1116,8 +1091,6 @@ jobs:
         run: >-
           pnpm exec vite-node scripts/build-artifact.mts verify
           --manifest build.sha256 --commit-file build.commit
-          packages/core/dist packages/devtools/dist packages/export/dist
-          packages/kysely/dist packages/react/dist apps/site/public/playground-types.json
       # Every project, so the isolated workloads run in whichever shard holds them, alone and
       # after that shard's other files, as in a whole run.
       - run: >-

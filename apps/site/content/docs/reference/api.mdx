@@ -29,14 +29,26 @@ description: Clean overview of Minnow 1.0 package entry points, client methods, 
 | `@minnowdb/core/query`                   | Parser-only SQL syntax checking (`compileStatement`, `compileQuery`, `SqlCompileError`) without the execution engine.                                                                                                                      |
 | `@minnowdb/core/sql-feature-matrix.json` | Machine-readable PostgreSQL compatibility matrix.                                                                                                                                                                                          |
 
-### Companion packages
+### Framework adapters
+
+| Package             | Main exports                                               |
+| ------------------- | ---------------------------------------------------------- |
+| `@minnowdb/react`   | `useLiveQuery`, `useSuspenseLiveQuery`, `useLiveSelector`. |
+| `@minnowdb/preact`  | `useLiveQuery`, `useLiveSelector`.                         |
+| `@minnowdb/vue`     | `useLiveQuery`, `useLiveSelector`.                         |
+| `@minnowdb/solid`   | `useLiveQuery`, `useLiveSelector`.                         |
+| `@minnowdb/svelte`  | `useLiveQuery`, `useLiveSelector`.                         |
+| `@minnowdb/angular` | `injectLiveQuery`, `injectLiveSelector`.                   |
+| `@minnowdb/lit`     | `LiveQueryController`, `LiveSelectorController`.           |
+| `@minnowdb/alpine`  | `createLiveQuery`, `createLiveSelector`, `minnowPlugin`.   |
+
+### Queries and tools
 
 | Package              | Main exports                                                                                                                                                                                                                            |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@minnowdb/kysely`   | `createKysely`, `MinnowDialect`, `createKyselyLiveQueries`, `jsonArrayFrom`, `jsonObjectFrom`, `jsonBuildObject`, `jsonBuildNullableObject` (also at `@minnowdb/kysely/helpers`), `search`, `InferKyselyDatabase`, SQL function unions. |
-| `@minnowdb/react`    | `useLiveQuery`, `useSuspenseLiveQuery`, `useLiveSelector`.                                                                                                                                                                              |
-| `@minnowdb/devtools` | `mountMinnowDevtools`, `createDevtools`, `defineMinnowDevtools`, `MinnowDevtoolsElement`.                                                                                                                                               |
 | `@minnowdb/export`   | `streamCsv`, `streamNdjson`.                                                                                                                                                                                                            |
+| `@minnowdb/devtools` | `mountMinnowDevtools`, `createDevtools`, `defineMinnowDevtools`, `MinnowDevtoolsElement`.                                                                                                                                               |
 
 ---
 

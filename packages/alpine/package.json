@@ -1,0 +1,48 @@
+{
+  "name": "@minnowdb/alpine",
+  "version": "1.0.0",
+  "description": "Alpine.js bindings for Minnow live queries.",
+  "license": "MIT",
+  "author": "Eric Wilhite",
+  "homepage": "https://minnowdb.com/docs/extensions/alpine/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ericwilhite/minnow.git",
+    "directory": "packages/alpine"
+  },
+  "bugs": "https://github.com/ericwilhite/minnow/issues",
+  "keywords": [
+    "alpine",
+    "database",
+    "live-query",
+    "minnow"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/**/*.spec.*",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo"
+  ],
+  "peerDependencies": {
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "alpinejs": ">=3.13.0 <4.0.0"
+  },
+  "devDependencies": {
+    "@minnowdb/adapter-conformance": "workspace:*",
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "@types/alpinejs": "^3.17.0",
+    "alpinejs": "^3.17.6"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/prepare-package.mjs"
+  }
+}

@@ -1,11 +1,13 @@
 /**
  * Cross-platform (Linux + macOS) SHA-256 manifest recorder and verifier for CI build artifacts.
  *
- *   vite-node scripts/build-artifact.mts record --manifest build.sha256 --commit-file build.commit <paths...>
- *   vite-node scripts/build-artifact.mts verify --manifest build.sha256 --commit-file build.commit <paths...>
+ *   vite-node scripts/build-artifact.mts record --manifest build.sha256 --commit-file build.commit [paths...]
+ *   vite-node scripts/build-artifact.mts verify --manifest build.sha256 --commit-file build.commit [paths...]
+ *
+ * Without paths, they are the build's whole output (`buildOutputs`).
  *
  * Every downstream CI job refuses an artifact unless its commit matches `GITHUB_SHA` (or
- * `--commit`) and the exact set of files under `<paths...>` matches every recorded SHA-256 digest
+ * `--commit`) and the exact set of files under those paths matches every recorded SHA-256 digest
  * with no missing, modified, or extra files.
  */
 import { createHash } from "node:crypto";
@@ -19,6 +21,17 @@ export interface BuildArtifactOptions {
   readonly commitPath: string;
   readonly commit: string;
   readonly targets: readonly string[];
+}
+
+/** What the build writes: `dist` for each package `tsc -b` compiles, and the playground types. */
+export function buildOutputs(root: string): string[] {
+  const packages = readdirSync(join(root, "packages"))
+    .filter((name) => existsSync(join(root, "packages", name, "tsconfig.json")))
+    .sort();
+  return [
+    ...packages.map((name) => `packages/${name}/dist`),
+    "apps/site/public/playground-types.json",
+  ];
 }
 
 function collectFiles(root: string, target: string): string[] {
@@ -153,15 +166,21 @@ if (isMain) {
   }
 
   const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-  if ((mode !== "record" && mode !== "verify") || targets.length === 0) {
+  if (mode !== "record" && mode !== "verify") {
     console.error(
-      "usage: build-artifact.mts <record|verify> [--manifest FILE] [--commit-file FILE] [--commit SHA] <paths...>",
+      "usage: build-artifact.mts <record|verify> [--manifest FILE] [--commit-file FILE] [--commit SHA] [paths...]",
     );
     process.exit(2);
   }
 
   try {
-    const options: BuildArtifactOptions = { root, manifestPath, commitPath, commit, targets };
+    const options: BuildArtifactOptions = {
+      root,
+      manifestPath,
+      commitPath,
+      commit,
+      targets: targets.length === 0 ? buildOutputs(root) : targets,
+    };
     const count = mode === "record" ? recordBuildArtifact(options) : verifyBuildArtifact(options);
     console.log(
       `${mode === "record" ? "Recorded" : "Verified"} ${String(count)} built files from ${commit.trim()}`,

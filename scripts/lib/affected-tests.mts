@@ -31,8 +31,8 @@ import { REACH_UNIONS } from "../../packages/core/src/testing/reach-unions.ts";
 export const GLOBAL_INPUTS: readonly RegExp[] = [
   /^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|package-lock\.json)$/u,
   /(^|\/)tsconfig[^/]*\.json$/u,
-  /^vitest[^/]*\.config\.ts$/u,
-  /^scripts\/(test-shards\.ts|test-parts\.mjs|reach-directory\.ts|pglite-snapshot(\.client)?\.ts|fast-check-draws\.client\.ts|[^/]+\.setup\.ts|ci-install\.sh)$/u,
+  /^(packages\/[^/]+\/)?vitest[^/]*\.config\.ts$/u,
+  /^scripts\/(adapter-project\.ts|test-shards\.ts|test-parts\.mjs|reach-directory\.ts|pglite-snapshot(\.client)?\.ts|fast-check-draws\.client\.ts|[^/]+\.setup\.ts|ci-install\.sh)$/u,
   /^\.github\/actions\//u,
 ];
 
@@ -280,13 +280,18 @@ export async function testNodes(vitest: Vitest): Promise<TestNode[]> {
     if (found === undefined) {
       found = (async () => {
         const environment = project.vite.environments.ssr;
-        const transformed = /\.(c|m)?(t|j)sx?$/u.test(path)
+        const transformed = /\.((c|m)?(t|j)sx?|svelte)$/u.test(path)
           ? (environment.moduleGraph.getModuleById(path)?.transformResult ??
             (await environment.transformRequest(path)))
           : null;
         const imports = [...(transformed?.deps ?? []), ...(transformed?.dynamicDeps ?? [])].map(
-          // The file, not the module ID: `./x.txt?raw` is x.txt.
-          (dep) => (dep.startsWith("/@fs/") ? dep.slice(4) : join(root, dep)).replace(/\?.*$/u, ""),
+          // The file, not the module ID: `./x.txt?raw` is x.txt. Vite writes a module under the
+          // project's own root relative to that, and any other as an absolute `/@fs/` path.
+          (dep) =>
+            (dep.startsWith("/@fs/") ? dep.slice(4) : join(project.config.root, dep)).replace(
+              /\?.*$/u,
+              "",
+            ),
         );
         const reads: string[] = [];
         for (const [, , target] of read(path).matchAll(URL_REFERENCE)) {

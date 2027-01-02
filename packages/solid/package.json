@@ -1,0 +1,48 @@
+{
+  "name": "@minnowdb/solid",
+  "version": "1.0.0",
+  "description": "Solid primitives for Minnow live queries.",
+  "license": "MIT",
+  "author": "Eric Wilhite",
+  "homepage": "https://minnowdb.com/docs/extensions/solid/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ericwilhite/minnow.git",
+    "directory": "packages/solid"
+  },
+  "bugs": "https://github.com/ericwilhite/minnow/issues",
+  "keywords": [
+    "database",
+    "live-query",
+    "minnow",
+    "solid"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/**/*.spec.*",
+    "!dist/**/*.map",
+    "!dist/*.tsbuildinfo"
+  ],
+  "peerDependencies": {
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "solid-js": ">=2.0.0 <3.0.0"
+  },
+  "devDependencies": {
+    "@minnowdb/adapter-conformance": "workspace:*",
+    "@minnowdb/core": ">=1.0.1 <2.0.0",
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/prepare-package.mjs"
+  }
+}

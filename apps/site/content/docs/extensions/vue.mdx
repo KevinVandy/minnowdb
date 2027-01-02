@@ -1,0 +1,141 @@
+---
+title: Vue composables
+description: Show Minnow live queries in Vue components with useLiveQuery and useLiveSelector.
+---
+
+`@minnowdb/vue` reads a live query in a Vue 3 component and updates it when the result changes. It works with `db.liveQuery()` and with the live queries of [`@minnowdb/kysely`](/docs/adapters/kysely). You need Vue 3.5 or later, and no plugin.
+
+```bash
+npm install @minnowdb/core @minnowdb/vue
+```
+
+The examples import `db` from the [worker setup](/docs/installation?framework=vue#standard-browser-setup-recommended).
+
+## Read a live query
+
+Create the store once, in a module:
+
+```ts
+// orders.ts
+import { db } from "./db";
+
+export const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+```
+
+Call `useLiveQuery` in `setup`. It returns a read-only shallow ref, subscribes for you, and unsubscribes when the component unmounts:
+
+```vue
+<script setup lang="ts">
+import { useLiveQuery } from "@minnowdb/vue";
+import { pendingOrders } from "./orders";
+
+const snap = useLiveQuery(pendingOrders);
+</script>
+
+<template>
+  <p v-if="snap.status === 'loading'">Loading orders…</p>
+  <p v-else-if="snap.status === 'error'">Error: {{ snap.error }}</p>
+  <ul v-else>
+    <li v-for="order in snap.rows" :key="order.order_id">
+      Order #{{ order.order_id }}: ${{ order.total }}
+    </li>
+  </ul>
+</template>
+```
+
+The ref holds the store's own snapshot object, and Vue does not make its rows reactive. Treat them as read-only.
+
+## Change parameters and close the store
+
+`useLiveQuery` also takes a ref, a computed, or a getter that returns a store, and follows the store when it changes. It never closes one. Create the store in a `computed`, and close each store in the cleanup of a `watch`:
+
+```vue
+<script setup lang="ts">
+import { computed, watch } from "vue";
+import { useLiveQuery } from "@minnowdb/vue";
+import { db } from "./db";
+
+const props = defineProps<{ customerId: number }>();
+
+const store = computed(() =>
+  db.liveQuery<{ order_id: number; total: number }>(
+    `SELECT order_id, total FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 50`,
+    [props.customerId],
+    { key: "order_id" },
+  ),
+);
+watch(store, (current, _previous, onCleanup) => onCleanup(() => void current.close()), {
+  immediate: true,
+});
+
+const snap = useLiveQuery(store, { staleWhileRevalidate: true });
+</script>
+
+<template>
+  <p v-if="snap.status === 'error'">Error: {{ snap.error }}</p>
+  <ul v-else>
+    <li v-for="order in snap.rows" :key="order.order_id">
+      Order #{{ order.order_id }}: ${{ order.total }}
+    </li>
+  </ul>
+</template>
+```
+
+The cleanup runs when `customerId` changes and when the component unmounts. Pass the computed, not a getter that calls `db.liveQuery()`, so that the adapter and your cleanup use the same store.
+
+If a parent passes the store as a prop, write `useLiveQuery(() => props.store)`. `useLiveQuery(props.store)` follows only the first store.
+
+A store that lives as long as your app, such as `pendingOrders` above, can stay open. While nothing subscribes to it, its query does not run.
+
+## Keep the previous rows while parameters change
+
+With `staleWhileRevalidate: true`, as in the example above, the ref keeps the last `"ready"` snapshot while the new store loads. Without it, the snapshot is `"loading"` with no rows after each change. An `"error"` snapshot is always shown, and never kept.
+
+## Select part of a result
+
+The ref from `useLiveSelector` changes only when the selected value does:
+
+```vue
+<script setup lang="ts">
+import { useLiveSelector } from "@minnowdb/vue";
+import { pendingOrders } from "./orders";
+
+const count = useLiveSelector(pendingOrders, { select: (snap) => snap.rows.length });
+</script>
+
+<template>
+  <span>Showing {{ count }} orders</span>
+</template>
+```
+
+`select` can receive a `"loading"` snapshot, which has no rows.
+
+If `select` reads a ref or a prop, a change there selects again. If it returns a new object or array each time, pass `isEqual` to compare the old value with the new one. The default is `Object.is`.
+
+## Server rendering
+
+Minnow runs in the browser, and `db.ts` cannot run on a server. Render the loading state there, and import the component that reads the database after the page mounts:
+
+```vue
+<script setup lang="ts">
+import { onMounted, shallowRef, type Component } from "vue";
+
+const orders = shallowRef<Component>();
+onMounted(async () => {
+  orders.value = (await import("./PendingOrders.vue")).default;
+});
+</script>
+
+<template>
+  <component :is="orders" v-if="orders" />
+  <p v-else>Loading orders…</p>
+</template>
+```
+
+In Nuxt, save the component as `components/PendingOrders.client.vue` instead, and use `<PendingOrders />` without an import. Nuxt then renders it only in the browser. If you import the file by its path, Nuxt ignores `.client` and renders it on the server too.
+
+If you pass the composables a store that does work on a server, they read its snapshot there and do not subscribe. Do not return their result from a Pinia store that renders on a server. Pinia treats it as state there, and serializes every row of a snapshot.

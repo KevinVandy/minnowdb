@@ -1,29 +1,117 @@
 ---
 title: Installation
-description: Install Minnow packages, check browser requirements, and set up your database worker.
+description: Install Minnow for your framework, set up the database worker, and show a first live query.
 ---
 
 ## Packages
 
-Start with `@minnowdb/core`. Add companion packages only when you need them:
+This page shows the command and code for the framework you choose in the docs sidebar. On a small screen, the button at the top right opens the sidebar. The markdown version of this page lists every framework.
 
-| Package              | What it adds                                                                                              |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| `@minnowdb/core`     | The SQL engine, worker client, multi-tab broker, schema DSL, storage backends, and live queries.          |
-| `@minnowdb/kysely`   | Kysely dialect, typed JSON helpers, full-text search helpers, and typed live queries.                     |
-| `@minnowdb/react`    | React hooks (`useLiveQuery`, `useSuspenseLiveQuery`, `useLiveSelector`) backed by `useSyncExternalStore`. |
-| `@minnowdb/devtools` | Drop-in floating SQL console, table explorer, query history, and snapshot panel.                          |
-| `@minnowdb/export`   | Streaming CSV and NDJSON `ReadableStream` exporters over query cursors.                                   |
+<FrameworkContent>
+
+<FrameworkPanel framework="react">
+
+```bash
+npm install @minnowdb/core @minnowdb/react
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="preact">
+
+```bash
+npm install @minnowdb/core @minnowdb/preact
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="vue">
+
+```bash
+npm install @minnowdb/core @minnowdb/vue
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="solid">
+
+```bash
+npm install @minnowdb/core @minnowdb/solid
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="svelte">
+
+```bash
+npm install @minnowdb/core @minnowdb/svelte
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="angular">
+
+```bash
+npm install @minnowdb/core @minnowdb/angular
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="lit">
+
+```bash
+npm install @minnowdb/core @minnowdb/lit
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="alpine">
+
+```bash
+npm install @minnowdb/core @minnowdb/alpine
+```
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="vanilla">
 
 ```bash
 npm install @minnowdb/core
 ```
 
-Add optional packages as needed (each companion package declares `@minnowdb/core` as a peer dependency, so install `@minnowdb/core` alongside it):
+</FrameworkPanel>
+
+</FrameworkContent>
+
+`@minnowdb/core` is the database: the SQL engine, worker client, multi-tab broker, schema DSL, storage backends, and live queries. Every other package is optional. Each one declares `@minnowdb/core` as a peer dependency, so install them together.
+
+### Framework adapters
+
+An adapter shows live queries in your components. The command above includes the one for the framework you choose:
+
+| Framework                           | Package             | What it adds                                                                                              |
+| ----------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
+| [React](/docs/extensions/react)     | `@minnowdb/react`   | React hooks (`useLiveQuery`, `useSuspenseLiveQuery`, `useLiveSelector`) backed by `useSyncExternalStore`. |
+| [Preact](/docs/extensions/preact)   | `@minnowdb/preact`  | Preact hooks (`useLiveQuery`, `useLiveSelector`).                                                         |
+| [Vue](/docs/extensions/vue)         | `@minnowdb/vue`     | Vue composables (`useLiveQuery`, `useLiveSelector`).                                                      |
+| [Solid](/docs/extensions/solid)     | `@minnowdb/solid`   | Solid primitives (`useLiveQuery`, `useLiveSelector`).                                                     |
+| [Svelte](/docs/extensions/svelte)   | `@minnowdb/svelte`  | Svelte runes (`useLiveQuery`, `useLiveSelector`).                                                         |
+| [Angular](/docs/extensions/angular) | `@minnowdb/angular` | Angular signals (`injectLiveQuery`, `injectLiveSelector`).                                                |
+| [Lit](/docs/extensions/lit)         | `@minnowdb/lit`     | Lit controllers (`LiveQueryController`, `LiveSelectorController`).                                        |
+| [Alpine](/docs/extensions/alpine)   | `@minnowdb/alpine`  | Alpine bindings (`createLiveQuery`, `createLiveSelector`, `minnowPlugin`).                                |
+
+### Queries and tools
+
+These work with any framework, or with none:
+
+| Package                                        | What it adds                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [`@minnowdb/kysely`](/docs/adapters/kysely)    | Kysely dialect, typed JSON helpers, full-text search helpers, and typed live queries. |
+| [`@minnowdb/export`](/docs/extensions/exports) | Streaming CSV and NDJSON `ReadableStream` exporters over query cursors.               |
+| [`@minnowdb/devtools`](/docs/devtools)         | Drop-in floating SQL console, table explorer, query history, and snapshot panel.      |
 
 ```bash
 npm install @minnowdb/core @minnowdb/kysely kysely
-npm install @minnowdb/core @minnowdb/react
 npm install @minnowdb/core @minnowdb/devtools
 npm install @minnowdb/core @minnowdb/export
 ```
@@ -115,6 +203,383 @@ await db.ready();
 ```
 
 This exact setup also works in Safari (where Minnow automatically skips the SharedWorker and uses `BroadcastChannel`) and in browsers without `SharedWorker` such as Samsung Internet. See [Without a shared broker](/docs/engine/workers#without-a-shared-broker).
+
+## Show a live query
+
+A [live query](/docs/extensions/live-queries) runs again when its tables change. This example lists the pending orders of the [sample dataset](/docs/first-query#the-sample-dataset-used-in-these-docs) with the `db` from the setup above:
+
+<FrameworkContent>
+
+<FrameworkPanel framework="react">
+
+```tsx
+import { useLiveQuery } from "@minnowdb/react";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+export function PendingOrders() {
+  const snap = useLiveQuery(pendingOrders);
+
+  if (snap.status === "loading") return <p>Loading orders…</p>;
+  if (snap.status === "error") return <p>Error: {String(snap.error)}</p>;
+
+  return (
+    <ul>
+      {snap.rows.map((order) => (
+        <li key={order.order_id}>
+          Order #{order.order_id}: ${order.total}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+`@minnowdb/react` supports React 18 and 19. The [React guide](/docs/extensions/react) covers parameters that change, Suspense, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="preact">
+
+```tsx
+import { useLiveQuery } from "@minnowdb/preact";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+export function PendingOrders() {
+  const snap = useLiveQuery(pendingOrders);
+
+  if (snap.status === "loading") return <p>Loading orders…</p>;
+  if (snap.status === "error") return <p>Error: {String(snap.error)}</p>;
+
+  return (
+    <ul>
+      {snap.rows.map((order) => (
+        <li key={order.order_id}>
+          Order #{order.order_id}: ${order.total}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+`@minnowdb/preact` supports Preact 11. The [Preact guide](/docs/extensions/preact) covers parameters that change, closing a store, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="vue">
+
+Create the store once, in a module:
+
+```ts
+// orders.ts
+import { db } from "./db";
+
+export const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+```
+
+Read it in a component:
+
+```vue
+<script setup lang="ts">
+import { useLiveQuery } from "@minnowdb/vue";
+import { pendingOrders } from "./orders";
+
+const snap = useLiveQuery(pendingOrders);
+</script>
+
+<template>
+  <p v-if="snap.status === 'loading'">Loading orders…</p>
+  <p v-else-if="snap.status === 'error'">Error: {{ snap.error }}</p>
+  <ul v-else>
+    <li v-for="order in snap.rows" :key="order.order_id">
+      Order #{{ order.order_id }}: ${{ order.total }}
+    </li>
+  </ul>
+</template>
+```
+
+`@minnowdb/vue` supports Vue 3, from version 3.5. The [Vue guide](/docs/extensions/vue) covers parameters that change, closing a store, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="solid">
+
+```tsx
+import { For, Match, Switch } from "solid-js";
+import { useLiveQuery } from "@minnowdb/solid";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+export function PendingOrders() {
+  const snap = useLiveQuery(pendingOrders);
+  const error = () => {
+    const current = snap();
+    return current.status === "error" ? String(current.error) : undefined;
+  };
+
+  return (
+    <Switch
+      fallback={
+        <ul>
+          <For each={snap().rows}>
+            {(order) => (
+              <li>
+                Order #{order.order_id}: ${order.total}
+              </li>
+            )}
+          </For>
+        </ul>
+      }
+    >
+      <Match when={snap().status === "loading"}>
+        <p>Loading orders…</p>
+      </Match>
+      <Match when={error()}>
+        <p>Error: {error()}</p>
+      </Match>
+    </Switch>
+  );
+}
+```
+
+`@minnowdb/solid` supports Solid 2. The [Solid guide](/docs/extensions/solid) covers parameters that change, closing a store, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="svelte">
+
+Create the store once, in a module:
+
+```ts
+// orders.ts
+import { db } from "./db";
+
+export const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+```
+
+Read it in a component:
+
+```svelte
+<script lang="ts">
+  import { useLiveQuery } from "@minnowdb/svelte";
+  import { pendingOrders } from "./orders";
+
+  const live = useLiveQuery(pendingOrders);
+  const snap = $derived(live.current);
+</script>
+
+{#if snap.status === "loading"}
+  <p>Loading orders…</p>
+{:else if snap.status === "error"}
+  <p>Error: {String(snap.error)}</p>
+{:else}
+  <ul>
+    {#each snap.rows as order (order.order_id)}
+      <li>Order #{order.order_id}: ${order.total}</li>
+    {/each}
+  </ul>
+{/if}
+```
+
+`@minnowdb/svelte` supports Svelte 5, from version 5.36.13. The [Svelte guide](/docs/extensions/svelte) covers parameters that change, closing a store, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="angular">
+
+```ts
+import { Component } from "@angular/core";
+import { injectLiveQuery } from "@minnowdb/angular";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+@Component({
+  selector: "app-pending-orders",
+  template: `
+    @let snap = orders();
+    @if (snap.status === "loading") {
+      <p>Loading orders…</p>
+    } @else if (snap.status === "error") {
+      <p>Error: {{ snap.error }}</p>
+    } @else {
+      <ul>
+        @for (order of snap.rows; track order.order_id) {
+          <li>Order #{{ order.order_id }}: {{ order.total }}</li>
+        }
+      </ul>
+    }
+  `,
+})
+export class PendingOrders {
+  protected readonly orders = injectLiveQuery(pendingOrders);
+}
+```
+
+`@minnowdb/angular` supports Angular 22. The [Angular guide](/docs/extensions/angular) covers parameters that change, closing a store, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="lit">
+
+```ts
+import { html, LitElement } from "lit";
+import { customElement } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import { LiveQueryController } from "@minnowdb/lit";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+@customElement("pending-orders")
+export class PendingOrders extends LitElement {
+  readonly #orders = new LiveQueryController(this, pendingOrders);
+
+  override render() {
+    const snap = this.#orders.value;
+    if (snap.status === "loading") return html`<p>Loading orders…</p>`;
+    if (snap.status === "error") return html`<p>Error: ${String(snap.error)}</p>`;
+
+    return html`
+      <ul>
+        ${repeat(
+          snap.rows,
+          (order) => order.order_id,
+          (order) => html`<li>Order #${order.order_id}: $${order.total}</li>`,
+        )}
+      </ul>
+    `;
+  }
+}
+```
+
+`@minnowdb/lit` supports Lit 3. This example uses Lit's decorators. For Vite to compile it, set `"experimentalDecorators": true` under `compilerOptions` in `tsconfig.json`. The [Lit guide](/docs/extensions/lit) covers parameters that change, closing a store, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="alpine">
+
+Register the component in your script:
+
+```ts
+import Alpine from "alpinejs";
+import type { LiveStoreSnapshot } from "@minnowdb/core/live";
+import { createLiveQuery, minnowPlugin, type LiveValue } from "@minnowdb/alpine";
+import { db } from "./db";
+
+type OrderRow = { order_id: number; total: number };
+
+const pendingOrders = db.liveQuery<OrderRow>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+Alpine.plugin(minnowPlugin);
+Alpine.data("pendingOrders", () => ({
+  orders: undefined as LiveValue<LiveStoreSnapshot<OrderRow>> | undefined,
+  init() {
+    this.orders = createLiveQuery(pendingOrders);
+  },
+  destroy() {
+    this.orders?.destroy();
+  },
+}));
+Alpine.start();
+```
+
+Use it in your page:
+
+```html
+<div x-data="pendingOrders">
+  <p x-show="orders.value.status === 'loading'">Loading orders…</p>
+  <p x-show="orders.value.status === 'error'" x-text="'Error: ' + orders.value.error"></p>
+  <ul>
+    <template x-for="order in orders.value.rows" :key="order.order_id">
+      <li x-text="`Order #${order.order_id}: $${order.total}`"></li>
+    </template>
+  </ul>
+</div>
+```
+
+`@minnowdb/alpine` supports Alpine 3, from version 3.13. The [Alpine guide](/docs/extensions/alpine) covers parameters that change, closing a store, and selecting part of a result.
+
+</FrameworkPanel>
+
+<FrameworkPanel framework="vanilla">
+
+Put `<ul id="pending-orders"></ul>` in your page, and render into it from your script:
+
+```ts
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+const list = document.querySelector("#pending-orders")!;
+
+function render() {
+  const snap = pendingOrders.getSnapshot();
+  if (snap.status === "loading") {
+    list.textContent = "Loading orders…";
+  } else if (snap.status === "error") {
+    list.textContent = `Error: ${String(snap.error)}`;
+  } else {
+    list.replaceChildren(
+      ...snap.rows.map((order) => {
+        const item = document.createElement("li");
+        item.textContent = `Order #${order.order_id}: $${order.total}`;
+        return item;
+      }),
+    );
+  }
+}
+
+const unsubscribe = pendingOrders.subscribe(render);
+render();
+```
+
+When you no longer show the list, call `unsubscribe()` and then `pendingOrders.close()`. [Live queries](/docs/extensions/live-queries) covers the snapshot, keyed updates, and async iteration.
+
+</FrameworkPanel>
+
+</FrameworkContent>
 
 ## In-memory setup for tests
 

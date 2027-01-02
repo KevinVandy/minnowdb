@@ -1,0 +1,149 @@
+---
+title: Alpine bindings
+description: Show Minnow live queries in Alpine components with createLiveQuery and createLiveSelector.
+---
+
+`@minnowdb/alpine` reads a live query in an Alpine 3 component and updates the page when the result changes. It works with `db.liveQuery()` and with the live queries of [`@minnowdb/kysely`](/docs/adapters/kysely). You need Alpine 3.13 or a later 3.x version.
+
+```bash
+npm install @minnowdb/core @minnowdb/alpine
+```
+
+The examples import `db` from the [worker setup](/docs/installation?framework=alpine#standard-browser-setup-recommended).
+
+## Read a live query
+
+Register `minnowPlugin` before `Alpine.start()`, so that the package uses your page's Alpine. Then call `createLiveQuery` in the component's `init`, and call the result's `destroy` in the component's own `destroy`:
+
+```ts
+import Alpine from "alpinejs";
+import type { LiveStoreSnapshot } from "@minnowdb/core/live";
+import { createLiveQuery, minnowPlugin, type LiveValue } from "@minnowdb/alpine";
+import { db } from "./db";
+
+type OrderRow = { order_id: number; total: number };
+
+const pendingOrders = db.liveQuery<OrderRow>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+Alpine.plugin(minnowPlugin);
+Alpine.data("pendingOrders", () => ({
+  orders: undefined as LiveValue<LiveStoreSnapshot<OrderRow>> | undefined,
+  init() {
+    this.orders = createLiveQuery(pendingOrders);
+  },
+  destroy() {
+    this.orders?.destroy();
+  },
+}));
+Alpine.start();
+```
+
+Read `value` in your markup:
+
+```html
+<div x-data="pendingOrders">
+  <p x-show="orders.value.status === 'loading'">Loading orders…</p>
+  <p x-show="orders.value.status === 'error'" x-text="'Error: ' + orders.value.error"></p>
+  <ul>
+    <template x-for="order in orders.value.rows" :key="order.order_id">
+      <li x-text="`Order #${order.order_id}: $${order.total}`"></li>
+    </template>
+  </ul>
+</div>
+```
+
+`value` is the store's own snapshot object, not an Alpine proxy. Treat its rows as read-only.
+
+- **Create it in `init`.** Alpine's morph plugin can evaluate a component's data on a copy that it never destroys. Alpine 3.17.3 and later skip `init` on that copy. Earlier versions run it, which leaves a subscription open.
+- **Give the live query a `key`.** Without one, `x-for` wraps each row in an Alpine proxy.
+- **Do not `$watch` a value that holds a `BIGINT`.** `$watch` converts the value to JSON, which fails for a `BIGINT`, and Alpine then stops updating the whole page. Watch something smaller, such as `orders.value.rows.length`.
+
+## Change parameters and close the store
+
+`createLiveQuery` also takes a function that returns a store. When Alpine state that the function reads changes, it runs again, and `value` follows the new store. In `init`, `this` is reactive. `destroy` unsubscribes but never closes a store, so close the old one when you replace it and the last one in `destroy`:
+
+```ts
+import Alpine from "alpinejs";
+import type { LiveStore, LiveStoreSnapshot } from "@minnowdb/core/live";
+import { createLiveQuery, type LiveValue } from "@minnowdb/alpine";
+import { db } from "./db";
+
+type OrderRow = { order_id: number; total: number };
+
+Alpine.data("customerOrders", (customerId: number) => {
+  let store: LiveStore<OrderRow> | undefined;
+
+  return {
+    customerId,
+    orders: undefined as LiveValue<LiveStoreSnapshot<OrderRow>> | undefined,
+
+    init() {
+      this.orders = createLiveQuery(
+        () => {
+          void store?.close();
+          store = db.liveQuery<OrderRow>(
+            `SELECT order_id, total FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 50`,
+            [this.customerId],
+            { key: "order_id" },
+          );
+          return store;
+        },
+        { staleWhileRevalidate: true },
+      );
+    },
+
+    destroy() {
+      this.orders?.destroy();
+      void store?.close();
+    },
+  };
+});
+```
+
+```html
+<div x-data="customerOrders(42)">
+  <input type="number" aria-label="Customer" x-model.number="customerId" />
+  <p x-show="orders.value.status === 'error'" x-text="'Error: ' + orders.value.error"></p>
+  <ul>
+    <template x-for="order in orders.value.rows" :key="order.order_id">
+      <li x-text="`Order #${order.order_id}: $${order.total}`"></li>
+    </template>
+  </ul>
+</div>
+```
+
+A store that lives as long as your app, such as `pendingOrders` above, can stay open. While nothing subscribes to it, its query does not run.
+
+## Keep the previous rows while parameters change
+
+With `staleWhileRevalidate: true`, as in the example above, `value` stays the last `"ready"` snapshot while the new store loads. Without it, the snapshot is `"loading"` with no rows after each change. An `"error"` snapshot is always shown, and never kept.
+
+## Select part of a result
+
+`value` from `createLiveSelector` changes only when the selected value does:
+
+```ts
+import { createLiveSelector, type LiveValue } from "@minnowdb/alpine";
+
+Alpine.data("orderCount", () => ({
+  count: undefined as LiveValue<number> | undefined,
+  init() {
+    this.count = createLiveSelector(pendingOrders, { select: (snap) => snap.rows.length });
+  },
+  destroy() {
+    this.count?.destroy();
+  },
+}));
+```
+
+```html
+<span x-data="orderCount" x-text="`Showing ${count.value} orders`"></span>
+```
+
+`select` can receive a `"loading"` snapshot, which has no rows.
+
+If `select` reads Alpine state, a change there selects again. If it returns a new object or array each time, pass `isEqual` to compare the old value with the new one. The default is `Object.is`.

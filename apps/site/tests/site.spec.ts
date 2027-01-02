@@ -944,6 +944,8 @@ test("every docs page is published as markdown, with indexes above it", async ({
   const listed = await index.text();
   expect(listed).toContain("](/docs/sql/select.md)");
   expect(listed).toContain("](/docs/adapters/kysely.md)");
+  expect(listed).toContain("](/docs/extensions/vue.md)");
+  expect(listed).toContain("`@minnowdb/alpine`");
   expect(listed).toContain("](/docs/changelog.md)");
   expect(listed).not.toContain("](/docs/client/");
   expect(listed).not.toContain("](https://minnowdb.com");
@@ -963,6 +965,12 @@ test("every docs page is published as markdown, with indexes above it", async ({
   );
   expect(text).toContain("| `ddl.bytea` | unsupported |");
   expect(text).not.toMatch(/<[A-Z]/);
+
+  // A page with framework panels prints each one under its framework's name.
+  const installation = await request.get("/docs/installation.md");
+  expect(await installation.text()).toContain(
+    "**Angular**\n\n```bash\nnpm install @minnowdb/core @minnowdb/angular\n```",
+  );
 
   const changelog = await request.get("/docs/changelog.md");
   expect(changelog.ok()).toBe(true);
@@ -1009,6 +1017,148 @@ test("the docs sidebar offers the version it is showing", async ({ page }) => {
   // The unprefixed build is the current release, and the picker says so.
   await expect(picker).toHaveValue("/");
   await expect(picker.locator("option")).toHaveText([/1\.x \(latest\)/]);
+});
+
+test.describe("the framework picker", () => {
+  const install = "/docs/installation/";
+  const picker = (page: Page) => page.getByLabel("Framework", { exact: true });
+
+  /** One panel shows in each of the page's two blocks, and both belong to the same framework. */
+  async function expectFramework(page: Page, id: string) {
+    const visible = page.locator("[data-framework-panel]:visible");
+    await expect(visible).toHaveCount(2);
+    for (const panel of await visible.all()) {
+      await expect(panel).toHaveAttribute("data-framework-panel", id);
+    }
+  }
+
+  test("shows React first, and keeps a choice across pages and reloads", async ({ page }) => {
+    await page.goto(install);
+    await expect(picker(page)).toHaveValue("react");
+    await expect(picker(page).locator("option")).toHaveText([
+      "React",
+      "Preact",
+      "Vue",
+      "Solid",
+      "Svelte",
+      "Angular",
+      "Lit",
+      "Alpine",
+      "Vanilla",
+    ]);
+    await expectFramework(page, "react");
+
+    for (const option of await picker(page).locator("option").all()) {
+      const id = (await option.getAttribute("value")) ?? "";
+      await picker(page).selectOption(id);
+      await expectFramework(page, id);
+    }
+
+    await picker(page).selectOption("vue");
+    await expect(page.getByText("npm install @minnowdb/core @minnowdb/vue")).toBeVisible();
+    await page.reload();
+    await expect(picker(page)).toHaveValue("vue");
+    await expectFramework(page, "vue");
+
+    await page.locator("#nd-sidebar").getByRole("link", { name: "Quickstart" }).click();
+    await expect(page.locator("h1")).toHaveText("Quickstart");
+    await expect(picker(page)).toHaveValue("vue");
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("Installation");
+    await expectFramework(page, "vue");
+  });
+
+  test("a link selects a framework over the stored one, until the reader picks another", async ({
+    page,
+  }) => {
+    await page.goto(install);
+    await picker(page).selectOption("solid");
+
+    await page.goto(`${install}?framework=vue&from=test#packages`);
+    await expect(picker(page)).toHaveValue("vue");
+    await expectFramework(page, "vue");
+    await expect(page).toHaveURL(new RegExp(`${install}\\?from=test#packages$`));
+
+    // Back and Forward return to the page the link opened, and must not repeat its choice.
+    await page.locator("#nd-sidebar").getByRole("link", { name: "Quickstart" }).click();
+    await expect(page.locator("h1")).toHaveText("Quickstart");
+    await picker(page).selectOption("lit");
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("Installation");
+    await expectFramework(page, "lit");
+    await page.goForward();
+    await expect(page.locator("h1")).toHaveText("Quickstart");
+    await expect(picker(page)).toHaveValue("lit");
+
+    await page.goto(`${install}?framework=ember`);
+    await expect(picker(page)).toHaveValue("lit");
+    await expectFramework(page, "lit");
+
+    // A link followed inside the site never runs the inline script again.
+    await page.goto("/docs/extensions/svelte/");
+    await page.getByRole("link", { name: "worker setup" }).click();
+    await expect(page.locator("h1")).toHaveText("Installation");
+    await expect(picker(page)).toHaveValue("svelte");
+    await expectFramework(page, "svelte");
+    await expect(page).toHaveURL(new RegExp(`${install}#standard-browser-setup-recommended$`));
+    await expect(page.locator("#standard-browser-setup-recommended")).toBeInViewport();
+
+    await picker(page).selectOption("solid");
+    await page.goBack();
+    await expect(page.locator("h1")).toHaveText("Svelte runes");
+    await page.goForward();
+    await expect(page.locator("h1")).toHaveText("Installation");
+    await expectFramework(page, "solid");
+  });
+
+  test("the first paint already shows the stored framework", async ({ page }) => {
+    await page.goto(install);
+    await picker(page).selectOption("angular");
+    // With every script file blocked, only the page's inline scripts run.
+    await page.route("**/_next/**/*.js*", (route) => route.abort());
+    await page.reload();
+    await expect(picker(page)).toHaveValue("angular");
+    await expectFramework(page, "angular");
+  });
+
+  test("a browser that blocks storage can still switch and follow a link", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        get: () => {
+          throw new DOMException("blocked", "SecurityError");
+        },
+      });
+    });
+    await page.goto(`${install}?framework=svelte`);
+    await expectFramework(page, "svelte");
+    await picker(page).selectOption("preact");
+    await expectFramework(page, "preact");
+    await page.locator("#nd-sidebar").getByRole("link", { name: "Quickstart" }).click();
+    await expect(page.locator("h1")).toHaveText("Quickstart");
+    await expect(picker(page)).toHaveValue("preact");
+  });
+
+  test("the phone drawer has the picker", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(install);
+    await page.getByRole("button", { name: "Open Sidebar" }).click();
+    await page.locator("#nd-sidebar-mobile").getByLabel("Framework").selectOption("alpine");
+    await expectFramework(page, "alpine");
+  });
+
+  test("without JavaScript the page shows React", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      baseURL: baseURL ?? "",
+      javaScriptEnabled: false,
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(install);
+      await expectFramework(page, "react");
+    } finally {
+      await context.close();
+    }
+  });
 });
 
 test("search reads the index the build wrote", async ({ page }) => {

@@ -7,14 +7,26 @@
  * - CI/release/test-config PRs (or `full-ci` label) escalate to the full main CI gate before merge.
  * - Site PRs (`apps/site/**`) run Chromium site Playwright tests on the PR itself.
  * - Manifest/packaging PRs run `test:consumer` on the PR itself.
- * - Companion package source PRs (`devtools`, `export`, `kysely`, `react`) enforce their exact
- *   per-package coverage floors on the PR itself in seconds.
+ * - Companion package source PRs (`FAST_COVERAGE_PACKAGES`) enforce their exact per-package
+ *   coverage floors on the PR itself in seconds.
  */
 import { onlyScriptsChanged } from "./affected-tests.mts";
 import { extractPublishableVersion } from "./release.mts";
 
 /** Companion packages whose suites are fast enough to enforce coverage floors on every PR. */
-export const FAST_COVERAGE_PACKAGES = ["devtools", "export", "kysely", "react"] as const;
+export const FAST_COVERAGE_PACKAGES = [
+  "alpine",
+  "angular",
+  "devtools",
+  "export",
+  "kysely",
+  "lit",
+  "preact",
+  "react",
+  "solid",
+  "svelte",
+  "vue",
+] as const;
 export type FastCoveragePackage = (typeof FAST_COVERAGE_PACKAGES)[number];
 
 export interface PrGateInput {
@@ -42,7 +54,9 @@ const FULL_CI_INFRA_PATTERNS: readonly RegExp[] = [
   /^pnpm-lock\.yaml$/u,
   /^pnpm-workspace\.yaml$/u,
   /^package\.json$/u,
-  /^vitest[^/]*\.config\.ts$/u,
+  /^(packages\/[^/]+\/)?vitest[^/]*\.config\.ts$/u,
+  /^scripts\/adapter-project\.ts$/u,
+  /^packages\/adapter-conformance\/src\//u,
   /^vite\.[^/]+\.config\.ts$/u,
   /^playwright[^/]*\.config\./u,
   /^playwright\.shared\.mjs$/u,

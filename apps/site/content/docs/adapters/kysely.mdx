@@ -12,12 +12,12 @@ flowchart LR
   Dialect["MinnowDialect<br/>(optional resultDecoding)"]
   Live["createKyselyLiveQueries()<br/>live() · changes() · window()"]
   Client["MinnowDatabaseClient / MinnowDatabase"]
-  React["@minnowdb/react<br/>useLiveQuery / useSuspenseLiveQuery"]
+  UI["Framework adapter<br/>React, Vue, Svelte, and others"]
 
   Schema --> Kysely
   Kysely --> Dialect --> Client
   Kysely --> Live --> Client
-  Live --> React
+  Live --> UI
 ```
 
 ## Quick setup
@@ -125,7 +125,7 @@ Inside `kysely.transaction().execute(async (trx) => { ... })`, always run querie
 
 ## Reactive live queries with Kysely
 
-Wrap your Kysely instance with `createKyselyLiveQueries` to turn any Kysely `SELECT` into a live store compatible with [`@minnowdb/react`](/docs/extensions/react):
+Wrap your Kysely instance with `createKyselyLiveQueries` to turn any Kysely `SELECT` into a live store that every [framework adapter](/docs/extensions/live-queries#framework-adapters) accepts:
 
 ```ts
 import { createKyselyLiveQueries } from "@minnowdb/kysely";
@@ -148,7 +148,7 @@ const recentOrders = live.changes(
 );
 ```
 
-Call `live(query)` for an unkeyed live store, `live.changes(query, { key })` for keyed row diffs, or `live.window(query, { key, limit, offset })` for a paginated live window. When `dedupe: true` (or `idleTimeoutMs`) is enabled, repeated calls return the same shared store handle — unsubscribe on unmount instead of calling `store.close()` per consumer, and let `idleTimeoutMs` or `live.close()` own teardown. Newly acquired and re-acquired unsubscribed stores keep a 1 s mount-handoff grace window before `idleTimeoutMs` eviction so React can commit and subscribe even when `idleTimeoutMs` is `0`. See [Live queries](/docs/extensions/live-queries) and [React hooks](/docs/extensions/react) for subscribing and Suspense support.
+Call `live(query)` for an unkeyed live store, `live.changes(query, { key })` for keyed row diffs, or `live.window(query, { key, limit, offset })` for a paginated live window. When `dedupe: true` (or `idleTimeoutMs`) is enabled, repeated calls return the same shared store handle — unsubscribe on unmount instead of calling `store.close()` per consumer, and let `idleTimeoutMs` or `live.close()` own teardown. Newly acquired and re-acquired unsubscribed stores keep a 1 s mount-handoff grace window before `idleTimeoutMs` eviction so a component can mount and subscribe even when `idleTimeoutMs` is `0`. See [Live queries](/docs/extensions/live-queries) for subscribing and the guide for each framework.
 
 ## Good to know
 

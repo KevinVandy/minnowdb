@@ -57,24 +57,24 @@ const result = await db.query(
 Results arrive as zero-copy columnar frames. Row objects are only materialized when you ask for them:
 
 ```ts
-const res = await db.query<{ order_id: number; total: string }>(
+const res = await db.query<{ order_id: number; total: number }>(
   `SELECT order_id, total FROM orders LIMIT 100`,
 );
 
 // 1. Plain row objects (lazy & cached)
-const rows = res.rows(); // [{ order_id: 1, total: "42.50" }, ...]
+const rows = res.rows(); // [{ order_id: 1, total: 42.5 }, ...]
 
 // 2. Positional row arrays (great when two columns share a name)
-const tuples = res.tuples(); // [[1, "42.50"], ...]
+const tuples = res.tuples(); // [[1, 42.5], ...]
 
 // 3. Zero-copy columnar view (fastest for charts, grids, and numeric work)
-const orderIds = res.column("order_id"); // { kind: "int32", values: Int32Array, validity }
+const orderIds = res.column("order_id"); // { kind: "float64", values: Float64Array, validity }
 
 // Metadata
 console.log(res.command); // "SELECT"
 console.log(res.rowCount); // 100
 console.log(res.affectedRows); // null for SELECT, number for INSERT/UPDATE/DELETE
-console.log(res.columns); // [{ name: "order_id", sqlType: "integer", nullable: false, type }, ...]
+console.log(res.columns); // [{ name: "order_id", sqlType: "double precision", nullable: false, type }, ...]
 ```
 
 If a query returns two columns with the same name, `res.column(name)` and `res.values(name)` throw `AmbiguousResultColumnError`, while `res.rows()` keeps the last column with that name — alias duplicates with `AS` or read them by position with `res.tuples()` or `res.column(index)`.
@@ -113,7 +113,7 @@ Use the last three to compare a view with a date of your own. In parameters and 
 When a query might return tens of thousands of rows, iterate frame by frame with `cursor()`:
 
 ```ts
-const cursor = db.cursor<{ order_id: number; total: string }>(
+const cursor = db.cursor<{ order_id: number; total: number }>(
   `SELECT order_id, total FROM orders ORDER BY order_id`,
   [],
   { frameRows: 1000 },

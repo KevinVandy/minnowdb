@@ -38,22 +38,39 @@ console, and browser benchmarks.
 - **Resilient by default.** Dual checksummed root & log-header slots self-heal torn writes on open,
   `checkIntegrity()` verifies storage and logical index health online, `reindex()` rebuilds
   secondary indexes without downtime, and portable snapshots export/import full databases cleanly.
-- **Direct SQL, batch CRUD, Kysely & React.** Use SQL directly, stream frames with `cursor()`,
-  bulk-load with columnar `insert`/`upsert`/`update`/`delete`, build type-safe queries with
-  `@minnowdb/kysely`, and subscribe reactively with `liveQuery()` and `@minnowdb/react`.
+- **Direct SQL, batch CRUD, Kysely & UI frameworks.** Use SQL directly, stream frames with
+  `cursor()`, bulk-load with columnar `insert`/`upsert`/`update`/`delete`, build type-safe queries
+  with `@minnowdb/kysely`, and show a `liveQuery()` in React, Preact, Vue, Solid, Svelte, Angular,
+  Lit, and Alpine components.
 
 Minnow is a single-device local database, not a server or sync service. See
 [Compare alternatives](https://minnowdb.com/docs/comparison/) to see when another tool fits better.
 
 ## Packages
 
-| Package              | Purpose                                                                                   |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `@minnowdb/core`     | SQL engine, worker client, multi-tab broker, schema DSL, storage backends, and snapshots. |
-| `@minnowdb/kysely`   | Kysely dialect with typed JSON, full-text search, streaming, and live queries.            |
-| `@minnowdb/react`    | React hooks (`useLiveQuery`, `useSuspenseLiveQuery`, `useLiveSelector`) for live queries. |
-| `@minnowdb/export`   | Streaming CSV and NDJSON `ReadableStream` exporters over query cursors.                   |
-| `@minnowdb/devtools` | Embeddable SQL console, table explorer, and snapshot panel.                               |
+`@minnowdb/core` is the database: SQL engine, worker client, multi-tab broker, schema DSL, storage
+backends, and snapshots. Every other package is optional.
+
+### Framework adapters
+
+| Package             | Purpose                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `@minnowdb/react`   | React hooks (`useLiveQuery`, `useSuspenseLiveQuery`, `useLiveSelector`) for live queries. |
+| `@minnowdb/preact`  | Preact hooks for live queries.                                                            |
+| `@minnowdb/vue`     | Vue composables for live queries.                                                         |
+| `@minnowdb/solid`   | Solid primitives for live queries.                                                        |
+| `@minnowdb/svelte`  | Svelte runes for live queries.                                                            |
+| `@minnowdb/angular` | Angular signals for live queries.                                                         |
+| `@minnowdb/lit`     | Lit controllers for live queries.                                                         |
+| `@minnowdb/alpine`  | Alpine bindings for live queries.                                                         |
+
+### Queries and tools
+
+| Package              | Purpose                                                                        |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `@minnowdb/kysely`   | Kysely dialect with typed JSON, full-text search, streaming, and live queries. |
+| `@minnowdb/export`   | Streaming CSV and NDJSON `ReadableStream` exporters over query cursors.        |
+| `@minnowdb/devtools` | Embeddable SQL console, table explorer, and snapshot panel.                    |
 
 Start with [Installation](https://minnowdb.com/docs/installation/) and the
 [Quickstart](https://minnowdb.com/docs/first-query/). For coding agents, use

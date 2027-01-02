@@ -1,0 +1,162 @@
+---
+title: Solid primitives
+description: Show Minnow live queries in Solid components with useLiveQuery and useLiveSelector.
+---
+
+`@minnowdb/solid` reads a live query in a Solid 2 component and updates it when the result changes. It works with `db.liveQuery()` and with the live queries of [`@minnowdb/kysely`](/docs/adapters/kysely). You need no context provider. Solid 1 is not supported.
+
+```bash
+npm install @minnowdb/core @minnowdb/solid
+```
+
+The examples import `db` from the [worker setup](/docs/installation?framework=solid#standard-browser-setup-recommended).
+
+## Read a live query
+
+Create the store once, outside the component. `useLiveQuery` returns an accessor, subscribes for you, and unsubscribes when the component's owner is disposed:
+
+```tsx
+import { For, Match, Switch } from "solid-js";
+import { useLiveQuery } from "@minnowdb/solid";
+import { db } from "./db";
+
+const pendingOrders = db.liveQuery<{ order_id: number; total: number }>(
+  `SELECT order_id, total FROM orders WHERE status = 'pending' ORDER BY placed_at DESC LIMIT 50`,
+  [],
+  { key: "order_id" },
+);
+
+export function PendingOrders() {
+  const snap = useLiveQuery(pendingOrders);
+  const error = () => {
+    const current = snap();
+    return current.status === "error" ? String(current.error) : undefined;
+  };
+
+  return (
+    <Switch
+      fallback={
+        <ul>
+          <For each={snap().rows}>
+            {(order) => (
+              <li>
+                Order #{order.order_id}: ${order.total}
+              </li>
+            )}
+          </For>
+        </ul>
+      }
+    >
+      <Match when={snap().status === "loading"}>
+        <p>Loading orders…</p>
+      </Match>
+      <Match when={error()}>
+        <p>Error: {error()}</p>
+      </Match>
+    </Switch>
+  );
+}
+```
+
+The accessor returns the store's own snapshot object. Treat its rows as read-only.
+
+## Change parameters and close the store
+
+`useLiveQuery` also takes a function that returns a store. When a signal or prop that the function reads changes, it runs again, and the accessor follows the new store. The adapter never closes a store, so close it with `onCleanup` in that same function:
+
+```tsx
+import { For, onCleanup, Show } from "solid-js";
+import { useLiveQuery } from "@minnowdb/solid";
+import { db } from "./db";
+
+export function CustomerOrders(props: { customerId: number }) {
+  const snap = useLiveQuery(
+    () => {
+      const store = db.liveQuery<{ order_id: number; total: number }>(
+        `SELECT order_id, total FROM orders WHERE customer_id = $1 ORDER BY placed_at DESC LIMIT 50`,
+        [props.customerId],
+        { key: "order_id" },
+      );
+      onCleanup(() => void store.close());
+      return store;
+    },
+    { staleWhileRevalidate: true },
+  );
+
+  return (
+    <Show when={snap().status !== "error"} fallback={<p>The orders did not load.</p>}>
+      <ul>
+        <For each={snap().rows}>
+          {(order) => (
+            <li>
+              Order #{order.order_id}: ${order.total}
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
+  );
+}
+```
+
+The cleanup runs when `customerId` changes and when the component goes away.
+
+Do not return a store from your own `createMemo`. A Minnow store is async iterable, and Solid 2 reads an async iterable that a memo returns as a stream of values.
+
+A store that lives as long as your app, such as `pendingOrders` above, can stay open. While nothing subscribes to it, its query does not run.
+
+## Keep the previous rows while parameters change
+
+With `staleWhileRevalidate: true`, as in the example above, the accessor returns the last `"ready"` snapshot while the new store loads. Without it, the snapshot is `"loading"` with no rows after each change. An `"error"` snapshot is always shown, and never kept.
+
+## Select part of a result
+
+The accessor from `useLiveSelector` notifies only when the selected value changes:
+
+```tsx
+import { useLiveSelector } from "@minnowdb/solid";
+
+export function OrderCount() {
+  const count = useLiveSelector(pendingOrders, { select: (snap) => snap.rows.length });
+  return <span>Showing {count()} orders</span>;
+}
+```
+
+`select` can receive a `"loading"` snapshot, which has no rows.
+
+If `select` reads a signal, a change there selects again. If it returns a new object or array each time, pass `isEqual` to compare the old value with the new one. The default is `Object.is`.
+
+## Loading and error boundaries
+
+Call `useLiveQuery` and `useLiveSelector` outside a `<Loading>` boundary if something inside it waits for their result. A call inside the boundary does not subscribe while the fallback shows, so the boundary would never resolve. Moving only the store outside does not help.
+
+A query that fails gives you an `"error"` snapshot. A `db.liveQuery()` store that is already closed throws a `ClientClosedError` instead, and the nearest `<Errored>` boundary catches it. Without a boundary, the error stops every Solid update on the page.
+
+## Server rendering
+
+Minnow runs in the browser, and `db.ts` cannot run on a server. Render the loading state there, and import the component that reads the database after the page is in the browser:
+
+```tsx
+import { createSignal, lazy, Loading, onSettled, Show } from "solid-js";
+
+const PendingOrders = lazy(async () => ({
+  default: (await import("./PendingOrders")).PendingOrders,
+}));
+
+export function OrdersPage() {
+  const [inBrowser, setInBrowser] = createSignal(false);
+  onSettled(() => {
+    setInBrowser(true);
+  });
+
+  return (
+    <Show when={inBrowser()} fallback={<p>Loading orders…</p>}>
+      <Loading fallback={<p>Loading orders…</p>}>
+        <PendingOrders />
+      </Loading>
+    </Show>
+  );
+}
+```
+
+If you pass the adapter a store that does work on a server, it reads the snapshot there and does not subscribe.

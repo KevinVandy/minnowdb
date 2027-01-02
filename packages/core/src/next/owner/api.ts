@@ -400,7 +400,7 @@ export interface MinnowClient extends SqlExecutor, SnapshotApi {
   /**
    * A query kept current: re-run on the owner after each commit that may change it. The store is
    * a framework-neutral external store (`getSnapshot`, `subscribe`, `refresh`, `close`); pass it
-   * to `useLiveQuery` from `@minnowdb/react`.
+   * to your framework's adapter, such as `useLiveQuery` from `@minnowdb/react`.
    */
   liveQuery<R extends object = Row>(
     sql: string,

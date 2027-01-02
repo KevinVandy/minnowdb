@@ -1,3 +1,4 @@
+import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { availableParallelism } from "node:os";
 import { configDefaults, defineConfig } from "vitest/config";
@@ -12,6 +13,15 @@ const modifyPressureWorkload = "packages/core/src/next/testing/modify-large-targ
  */
 const preparationScaling = "packages/core/src/next/testing/native-preparation-scaling.test.ts";
 const reachUnions = "packages/**/*.reach.test.ts";
+
+/**
+ * Packages with Vitest projects of their own (scripts/adapter-project.ts): framework adapters that
+ * need their framework's compiler or browser build. The `unit` project leaves their files to them.
+ */
+const packagesRoot = new URL("./packages/", import.meta.url);
+const ownProjects = readdirSync(packagesRoot).filter((name) =>
+  existsSync(new URL(`${name}/vitest.config.ts`, packagesRoot)),
+);
 
 /**
  * Set by CI on each part of the unit suite it spreads across runners (`.github/workflows/ci.yml`).
@@ -36,6 +46,13 @@ const packageCoverageThresholds: Record<
   "packages/export/src/**": { statements: 91, branches: 81, functions: 99, lines: 97 },
   "packages/kysely/src/**": { statements: 94, branches: 90, functions: 99, lines: 95 },
   "packages/react/src/**": { statements: 89, branches: 82, functions: 95, lines: 90 },
+  "packages/preact/src/**": { statements: 95, branches: 95, functions: 95, lines: 95 },
+  "packages/vue/src/**": { statements: 95, branches: 95, functions: 95, lines: 95 },
+  "packages/solid/src/**": { statements: 95, branches: 95, functions: 95, lines: 95 },
+  "packages/svelte/src/**": { statements: 95, branches: 95, functions: 95, lines: 95 },
+  "packages/angular/src/**": { statements: 95, branches: 95, functions: 95, lines: 95 },
+  "packages/lit/src/**": { statements: 95, branches: 95, functions: 95, lines: 95 },
+  "packages/alpine/src/**": { statements: 95, branches: 95, functions: 95, lines: 95 },
 };
 
 const coveragePackagesRaw = (process.env.MINNOW_COVERAGE_PACKAGES ?? "").trim();
@@ -111,6 +128,18 @@ export default defineConfig({
       MINNOW_COVERAGE_RUN: process.argv.some((arg) => arg.startsWith("--coverage")) ? "1" : "",
     },
     projects: [
+      // First, because coverage compiles a file no test loaded with the first project whose root
+      // holds it, and `unit` cannot compile Svelte's. Inline, because Vitest puts these before
+      // projects it finds by path.
+      ...ownProjects.flatMap((name) =>
+        readdirSync(new URL(`${name}/`, packagesRoot))
+          .filter((file) => /^vitest.*\.config\.ts$/u.test(file))
+          .sort()
+          .map((file) => ({
+            extends: `./packages/${name}/${file}`,
+            root: `./packages/${name}`,
+          })),
+      ),
       {
         extends: true,
         test: {
@@ -125,6 +154,7 @@ export default defineConfig({
             modifyPressureWorkload,
             preparationScaling,
             reachUnions,
+            ...ownProjects.map((name) => `packages/${name}/**`),
           ],
           setupFiles: [
             // A decode takes no more than was reserved for it.
@@ -203,6 +233,8 @@ export default defineConfig({
         "**/*-test-support.ts",
         "**/test-support.ts",
         "**/*.test.fixture.ts",
+        "**/*.test.svelte.ts",
+        "packages/adapter-conformance/src/**",
         "packages/core/src/testing/**",
         "packages/core/src/next/testing/**",
         "packages/core/src/next/spill/chaos-workload.ts",

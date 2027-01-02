@@ -406,7 +406,7 @@ function writeManifest(
     for (const [name] of internalDependencies(entry.manifest)) {
       const sibling = siblingVersions.get(name);
       if (sibling === undefined) continue;
-      const dependency = new RegExp(`^(\\s*"${name.replace("/", "\\/")}":\\s*")[^"]*(",?)$`, "m");
+      const dependency = new RegExp(`^(\\s*"${name.replace("/", "\\/")}":\\s*")[^"]*(",?)$`, "gm");
       text = text.replace(
         dependency,
         (_match, prefix: string, suffix: string) =>
@@ -460,7 +460,15 @@ function set(argument: string, packageName: string | undefined): number {
   let major = currentMajor;
 
   if (wholeWorkspace) {
-    const next = resolveVersion(argument, published[0]?.manifest.version ?? "0.0.0");
+    // From the newest package, so a bump moves every one of them forward.
+    const newest = published.reduce((highest, { manifest }) => {
+      const version = parseVersion(manifest.version);
+      const floor = parseVersion(highest);
+      return version !== undefined && floor !== undefined && !atMost(version, floor)
+        ? (manifest.version ?? highest)
+        : highest;
+    }, "0.0.0");
+    const next = resolveVersion(argument, newest);
     major = parseVersion(next)?.major ?? currentMajor;
     for (const entry of packages) {
       moved.set(entry.relativePath, next);

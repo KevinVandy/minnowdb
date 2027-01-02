@@ -49,4 +49,4 @@ Any library can subscribe to live queries using `db.liveQuery(sql, params, optio
 - `store.subscribe(listener)` notifies whenever the snapshot reference changes.
 - `store.refresh()` forces an immediate re-query; `store.close()` releases the worker subscription.
 
-For a real-world example of a complete adapter built on these contracts, inspect `@minnowdb/kysely` (`packages/kysely/src/`).
+Minnow's own [framework adapters](/docs/extensions/live-queries#framework-adapters) use `getSnapshot()` and `subscribe()`. React's Suspense mode also needs `refresh()`. For a UI framework, start from the one closest to yours, such as `packages/preact/src/`. For a query builder, see `@minnowdb/kysely` (`packages/kysely/src/`).
